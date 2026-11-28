@@ -1,4 +1,4 @@
-import { attachedFileName, parseWhatsAppLineHeader } from './chatParser';
+import { attachedFileName, type indexColonFilenames, isDeletedMessage, isOmittedMedia, parseWhatsAppLineHeader, splitMessageHeader } from './chatParser';
 import { normalizeChatText } from './whatsappDate';
 
 export type TranscriptEntry =
@@ -12,39 +12,21 @@ type Draft =
   | { kind: 'system'; time: string; date: string; lines: string[] }
   | { kind: 'text'; lines: string[] };
 
-/** Android writes `<Media omitted>`; iOS writes `image omitted`, `video omitted` and similar. */
-const omittedMedia = /^(?:<[^<>]+>|(?:image|video|audio|sticker|GIF|document|Contact card) omitted)$/i;
-/** iOS marks deleted messages like system notices, but they still belong to their sender. */
-const deletedMessage = /^(?:This message was deleted|You deleted this message)\.?$/i;
-
-/**
- * iOS group exports write system notices as `Group name: \u200e<notice>`. A left-to-right mark right
- * after the first `: ` therefore means a notice, unless the rest is media or a deleted message,
- * which iOS marks the same way.
- */
-function isIosNotice(rawLine: string, body: string): boolean {
-  const separator = rawLine.indexOf(': ');
-  if (separator < 0 || rawLine[separator + 2] !== '\u200e') return false;
-  const text = body.trim();
-  return !attachedFileName(text) && !omittedMedia.test(text) && !deletedMessage.test(text);
-}
-
 /**
  * Splits one bounded transcript section into display entries. A section may
  * start in the middle of a message; those leading lines stay plain text.
  * The original wording is kept; only direction marks and line endings change.
  */
-export function toTranscriptEntries(text: string): readonly TranscriptEntry[] {
+export function toTranscriptEntries(text: string, colonFiles?: ReturnType<typeof indexColonFilenames>): readonly TranscriptEntry[] {
   const drafts: Draft[] = [];
   // Same line split as the chat parser, so both read the same messages.
   for (const rawLine of text.split(/\r\n?|\n/)) {
     const header = parseWhatsAppLineHeader(rawLine);
     if (header) {
-      const separator = header.body.indexOf(': ');
-      const message = separator > 0 ? header.body.slice(separator + 2) : undefined;
-      if (message === undefined) drafts.push({ kind: 'system', time: header.time, date: header.date, lines: [header.body] });
-      else if (isIosNotice(rawLine, message)) drafts.push({ kind: 'system', time: header.time, date: header.date, lines: [message] });
-      else drafts.push({ kind: 'message', sender: header.body.slice(0, separator).trim(), time: header.time, date: header.date, lines: [message] });
+      const message = splitMessageHeader(header.body, rawLine, colonFiles);
+      if (message?.ambiguousHeader) drafts.push({ kind: 'text', lines: [normalizeChatText(rawLine)] });
+      else if (message) drafts.push({ kind: 'message', sender: message.sender, time: header.time, date: header.date, lines: [message.body] });
+      else drafts.push({ kind: 'system', time: header.time, date: header.date, lines: [header.body] });
       continue;
     }
     const line = normalizeChatText(rawLine);
@@ -79,7 +61,7 @@ export function toTranscriptEntries(text: string): readonly TranscriptEntry[] {
     const text = body.trim();
     entries.push({
       kind: 'message', key: `message:${index}`, sender: draft.sender, time: draft.time, body,
-      attachment, caption, omitted: !attachment && (omittedMedia.test(text) || deletedMessage.test(text)), startsRun: previousSender !== draft.sender
+      attachment, caption, omitted: !attachment && (isOmittedMedia(text) || isDeletedMessage(text)), startsRun: previousSender !== draft.sender
     });
     previousSender = draft.sender;
   });

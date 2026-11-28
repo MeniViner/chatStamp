@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import { describe, expect, it } from 'vitest';
 import { createInstance } from 'i18next';
 import { createExportHistoryItem, historyPresentation, normalizeHistoryItem } from '../src/store/historyLogic';
@@ -15,7 +16,7 @@ import he from '../src/i18n/locales/he.json';
 function file(id: string, outcome: NonNullable<SaveFileResult['outcome']>, verified = true): SaveFileResult {
   const ok = outcome === 'saved' || outcome === 'skipped';
   return {
-    filename: `${id}.mp4`, entryId: id, outcome, ok, mediaType: 'video',
+    ...verifiedMessageEvidence(), filename: `${id}.mp4`, entryId: id, outcome, ok, mediaType: 'video',
     insertedUri: ok ? `content://media/external/video/media/${id.replace(/\D/g, '') || '1'}` : null,
     dateCorrectionVerified: ok && verified, dateVerification: ok && verified ? 'verified' : 'unverified',
     galleryMaySortByImportTime: ok && !verified

@@ -1,6 +1,10 @@
 # Known risks and acceptance gaps
 
-## Current checkpoint —21 November 2026, installed launcher icons
+## Current audit checkpoint — 28 November 2026
+
+The remediation is based on the merged 0.2.3/code 17 source. Versioned receipts below describe earlier candidates. The new acceptance record is at the end of [VERIFICATION.md](VERIFICATION.md). A source export that omits a named attachment reference cannot establish a sender or message time. Confirmation of a time zone cannot resolve an ambiguous or nonexistent local time. Provider-specific behavior, physical-device Gallery order and a real export through the complete Android save flow require their own verification. See [dependency audit](DEPENDENCY_AUDIT.md) for the outstanding package findings.
+
+## Historical checkpoint — 21 November 2026, installed launcher icons
 
 chatStamp **0.2.2/code16**, app4975002762311404414/packagecom.menis10tec.chatstamp,
 source **d26bddfa0eb37e090d24fb8a1969715e3e40b5d9**: full605host/127Python/59freshJVM/

@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { logger } from '../lib/logger';
 import type { PickedFolderResult, SaveFileResult } from '../types/media';
 import { getChatStampNativeModule } from './chatStampNativeModule';
@@ -10,13 +9,12 @@ export { shouldShowOpenGallery } from './openTargetLogic';
 
 export type OpenTargetOutcome = 'opened' | 'manual-fallback';
 
-export async function openGalleryBestEffort(outputPath?: string | null, results?: SaveFileResult[]): Promise<OpenTargetOutcome> {
-  return openSavedFileBestEffort(findGalleryItem(results), outputPath);
+export async function openGalleryBestEffort(_outputPath?: string | null, results?: SaveFileResult[]): Promise<OpenTargetOutcome> {
+  return openSavedFileBestEffort(findGalleryItem(results));
 }
 
-export async function openSavedFileBestEffort(result?: SaveFileResult, outputPath?: string | null): Promise<OpenTargetOutcome> {
+export async function openSavedFileBestEffort(result?: SaveFileResult): Promise<OpenTargetOutcome> {
   if (Platform.OS !== 'android') {
-    if (outputPath) await Clipboard.setStringAsync(outputPath);
     return 'manual-fallback';
   }
 
@@ -31,7 +29,6 @@ export async function openSavedFileBestEffort(result?: SaveFileResult, outputPat
     }
   }
 
-  if (outputPath && !outputPath.startsWith('content://')) await Clipboard.setStringAsync(outputPath);
   return 'manual-fallback';
 }
 
@@ -51,6 +48,5 @@ export async function openFolderBestEffort(
       logger.warn('openFolderTargetFailed', { outputPath, treeUri: customFolder?.treeUri, error });
     }
   }
-  if (outputPath) await Clipboard.setStringAsync(outputPath);
   return 'manual-fallback';
 }

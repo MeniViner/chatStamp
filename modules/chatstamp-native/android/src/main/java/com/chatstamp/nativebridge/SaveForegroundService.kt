@@ -190,6 +190,9 @@ class SaveForegroundService : Service() {
           .put("mediaType", item.mediaType).put("mimeType", item.mimeType).put("timestampMillis", item.timestampMillis)
           .put("dateSource", item.dateSource).put("timeZone", item.timeZone).put("relativeFolder", item.relativeFolder)
           .put("whatsAppDateIso", item.whatsAppDateIso).put("dateAmbiguous", item.dateAmbiguous).put("senderName", item.senderName)
+          .put("sourceDateIso", item.sourceDateIso).put("sourceIsTranscript", item.sourceIsTranscript)
+          .put("sourceClockText", item.sourceClockText).put("sourceTranscriptPath", item.sourceTranscriptPath)
+          .put("timeZoneAssumed", item.timeZoneAssumed).put("datePrecision", item.datePrecision).put("messageIndex", item.messageIndex)
       })).put("options", JSONObject().put("archiveFingerprint", options.archiveFingerprint).put("chatName", options.chatName)
         .put("treeUri", options.treeUri).put("duplicateHandling", options.duplicateHandling)
         .put("timestampFolder", options.timestampFolder).put("organizationMode", options.organizationMode)
@@ -210,7 +213,11 @@ class SaveForegroundService : Service() {
         ScopedSaveItem(item.getString("entryId"), item.getString("sourceUri"), item.getString("filename"),
           item.getString("mediaType"), item.getString("mimeType"), item.nullableDouble("timestampMillis"),
           item.optString("dateSource", "none"), item.nullableString("timeZone"), item.nullableString("relativeFolder"),
-          item.nullableString("whatsAppDateIso"), item.optBoolean("dateAmbiguous", false), item.nullableString("senderName"))
+          item.nullableString("whatsAppDateIso"), item.optBoolean("dateAmbiguous", false), item.nullableString("senderName"),
+          sourceDateIso = item.nullableString("sourceDateIso"), sourceIsTranscript = item.optBoolean("sourceIsTranscript"),
+          timeZoneAssumed = if (item.isNull("timeZoneAssumed")) null else item.getBoolean("timeZoneAssumed"),
+          datePrecision = item.nullableString("datePrecision"), messageIndex = if (item.isNull("messageIndex")) null else item.getInt("messageIndex"),
+          sourceClockText = item.nullableString("sourceClockText"), sourceTranscriptPath = item.nullableString("sourceTranscriptPath"))
       }
       val value = json.getJSONObject("options")
       val options = ScopedSaveOptions(value.getString("archiveFingerprint"), value.getString("chatName"),

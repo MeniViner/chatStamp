@@ -7,7 +7,11 @@ instants, select/filter files and save them so the tested Gallery sorts by those
 instants. Saved and verified dates remain separate facts. Local-only; no DB,
 accounts, analytics, cloud or server. Current requested production identity is com.menis10tec.chatstamp; retain the owner's external upload key. Earlier com.menis.chatstamp artifacts remain historical.
 
-## Current state —2026-11-21, installed icons internally available / both Alpha in review
+## Current audit checkpoint — 2026-11-28
+
+Reconcile the sixteen findings in the independent audit against the merged code 17 source. The dated entry at the end of this plan records acceptance and outstanding field work.
+
+## Historical checkpoint — 2026-11-21, installed icons internally available / both Alpha in review
 
 chatStamp **0.2.2/code16**, app4975002762311404414/packagecom.menis10tec.chatstamp,
 source **d26bddfa0eb37e090d24fb8a1969715e3e40b5d9**: full605host/127Python/59freshJVM/
@@ -937,3 +941,10 @@ Root implements; independent Test author PASS for both formats/alpha/visuals, Re
 Play Console: Tank app4975939003117228141/com.meniviner.tankmalle has only default iw-IL; new transparent icon saved/reopened and one icon-only change submitted through both steps. chatStamp app4975002762311404414/com.menis10tec.chatstamp default en-US updated. Waiting for completed Hebrew asset load exposed an older localized icon, superseding the previous inheritance inference; explicitly select the new library icon in iw-IL, save and reload. Both locales now read back chatstamp-icon-transparent.png. All three locale readbacks preserve every text value and every non-icon filename/sourceURL/order, including banners and phone screenshots. AI labels verified for both new icons and prior labels preserved. Console aggregated chatStamp's final submission as one en-US icon change. Final publishing headings for BOTH apps: **Changes in review**. Public propagation/review approval is not inferred, and no external review monitoring is scheduled.
 
 New selected masters,exports,prompts,mechanical tool,asset checks and a concise owner README are grouped in **store/play/icon-rollout-20261120/**. Fresh Console JPEGs/receipts stay locally in owner-proof/,excluded from Git. Prior evidence and cream proposals remain at original locations unchanged. Canonical store/play/icon.png now equals final leafless transparent chatStamp export. Native assets/icon.png,all application/config/native code,existing signed14bytes and dirty Tank checkout stay untouched. No new AAB, version, device run, email send or app-runtime test was needed for this metadata-only continuation. Prior full smoke remains scoped to9e6c28f application source. Current branch was clean/fetched/equal before work; final delivery must stay below10000000bytes. PR1 remains open/unmerged; all previously documented real-export/Gallery/closed-participation gaps remain separate.
+
+## Progress log — 2026-11-28 product audit
+
+- Goal and milestones: repair message association, destructive history actions and filter application first, then resolve the other numbered provenance, import, viewer and storage findings.
+- Decisions: admit only unambiguous marked attachments; keep legacy counts but require independent evidence to attest a message date; retain an operation-specific deletion receipt. A second viable transcript requires user selection.
+- Verification: exercise both regression fixtures and isolated Android QA, compare the named image with external EXIF, MediaStore and Google Photos, interrupt cleanup and deletion, then reopen history with a granted and subsequently revoked provider URI. See the dated verification entry.
+- Field acceptance remains open for a real WhatsApp export on a physical device, the user's Gallery ordering, accessibility/large archive coverage and Play delivery of the corrected binary.

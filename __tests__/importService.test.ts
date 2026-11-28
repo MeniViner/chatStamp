@@ -69,7 +69,7 @@ describe('streamed WhatsApp import orchestration', () => {
         messageDateIso: expect.stringContaining('2025-01-01')
       }
     });
-    expect(result.importSummary.documents).toBe(1);
+    expect(result.importSummary.documents).toBe(0);
     expect(result.importSummary.matchedMedia).toBe(0);
   });
 
@@ -120,7 +120,7 @@ describe('streamed WhatsApp import orchestration', () => {
       modificationTime: notes.modificationTime, dateIso: notes.modificationTime
     });
     expect(FileSystem.readAsStringAsync).toHaveBeenCalledTimes(1);
-    expect(result.importSummary.documents).toBe(2);
+    expect(result.importSummary.documents).toBe(1);
   });
 
   it('keeps an unmatched undated document available without inventing the current date', async () => {
@@ -134,6 +134,32 @@ describe('streamed WhatsApp import orchestration', () => {
     expect(undated).toMatchObject({ mediaType: 'document', dateSource: 'none', sourceKind: 'zip-media' });
     expect(undated?.dateIso).toBeUndefined();
     expect(undated?.matchedRecord).toBeUndefined();
+  });
+
+  it('requires an explicit archive-bound choice when two TXT files contain messages', async () => {
+    const other = candidate({ filename: 'second.txt', sourcePath: 'nested/second.txt', uri: workingDirectory + 'other.txt' });
+    vi.mocked(extractSupportedZipEntries).mockResolvedValue(extraction({ transcriptCandidates: [candidate(), other] }));
+    await expect(runImport()).rejects.toMatchObject({ code: 'CHOOSE_TRANSCRIPT',
+      choices: [{ index: 0, sourcePath: '_chat.txt' }, { index: 1, sourcePath: 'nested/second.txt' }] });
+    await expect(importWhatsAppZip({ zipUri: sourceUri, zipName: 'chat.zip', operationId,
+      transcriptChoice: { index: 1, archiveFingerprint: 'b'.repeat(64) } })).rejects.toMatchObject({ code: 'CHOOSE_TRANSCRIPT' });
+    expect(FileSystem.readAsStringAsync).not.toHaveBeenCalled();
+    const chosen = await importWhatsAppZip({ zipUri: sourceUri, zipName: 'chat.zip', operationId,
+      transcriptChoice: { index: 1, archiveFingerprint: 'a'.repeat(64) } });
+    expect(chosen.mediaFiles[0].filename).toBe('second.txt');
+    expect(FileSystem.readAsStringAsync).toHaveBeenCalledExactlyOnceWith(other.uri);
+  });
+
+  it('accounts for actual senders, attachments, archive-only files, omissions and date sources', async () => {
+    const text = [conversation, '15/01/2025, 10:00 - Dana: absent.jpg (file attached)',
+      '15/01/2025, 10:01 - Dana: <Media omitted>', '15/01/2025, 10:02 - Dana: other.bin (file attached)'].join('\n');
+    vi.mocked(FileSystem.readAsStringAsync).mockResolvedValue(text);
+    vi.mocked(extractSupportedZipEntries).mockResolvedValue(extraction({ mediaFiles: [{
+      filename: 'IMG-20250115-WA0001.jpg', sourcePath: 'IMG-20250115-WA0001.jpg', uri: 'file:///sample', sizeBytes: 1
+    }], extractedCount: 2, skippedCount: 1, skippedEntries: [{ sourcePath: 'other.bin', reason: 'unsupported-type' }] }));
+    expect((await runImport()).importSummary).toMatchObject({ parsedMessages: 4, senders: 2, documents: 0,
+      skippedChatLines: 0, matchedMedia: 0, unmatchedMedia: 1, attachmentReferences: 2, missingAttachmentReferences: 1,
+      excludedAttachmentReferences: 1, ambiguousAttachmentReferences: 0, omittedMediaMessages: 1, filenameDates: 1 });
   });
 
   it('rejects a raw non-WhatsApp TXT with a coded error and removes partial job output', async () => {

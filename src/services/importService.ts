@@ -3,12 +3,12 @@ import { parseWhatsAppChatTextAsync, type ChatParseResult } from '../lib/chatPar
 import { classifyMedia, isSupportedForMvp } from '../lib/mediaClassifier';
 import { attachChatRecordsToMedia } from '../lib/matcher';
 import { normalizeFilename } from '../lib/filename';
-import { CHAT_TRANSCRIPT_SENDER, getMediaSender } from '../lib/mediaMetadata';
+import { CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { logger } from '../lib/logger';
 import { extractSupportedZipEntries } from '../native/zipExtractor';
 import { getChatStampNativeModule } from '../native/chatStampNativeModule';
-import { chooseBestTranscriptCandidate } from '../lib/transcriptDetection';
-import { PipelineError, asPipelineError } from '../lib/pipelineErrors';
+import { listTranscriptOptions, type TranscriptChoice } from '../lib/transcriptDetection';
+import { PipelineError, TranscriptChoiceRequired, asPipelineError } from '../lib/pipelineErrors';
 import { createOperationId } from '../lib/operationProgress';
 import type { ChatMediaRecord, ExtractedMediaFile, ImportSummary, ProcessingProgress } from '../types/media';
 
@@ -30,6 +30,8 @@ export type ImportPipelineResult = {
 export type ImportWhatsAppZipParams = {
   zipUri: string;
   zipName: string;
+  timeZone?: string;
+  transcriptChoice?: TranscriptChoice;
   operationId?: string;
   onProgress?: (progress: ProcessingProgress) => void;
 };
@@ -38,7 +40,7 @@ export { CHAT_TRANSCRIPT_SENDER };
 
 export async function importWhatsAppZip({
   zipUri,
-  zipName,
+  timeZone, transcriptChoice,
   operationId = createOperationId('import'),
   onProgress
 }: ImportWhatsAppZipParams): Promise<ImportPipelineResult> {
@@ -51,7 +53,7 @@ export async function importWhatsAppZip({
   const extractionDirectory = `${workingDirectory}extracted/`;
 
   try {
-    logger.info('Import started', { zipName });
+    logger.info('Import started');
     await FileSystem.makeDirectoryAsync(extractionDirectory, { intermediates: true });
     const extraction = await extractSupportedZipEntries(zipUri, extractionDirectory, operationId, onProgress);
     logger.debug('ZIP entries discovered', {
@@ -59,13 +61,15 @@ export async function importWhatsAppZip({
       skippedCount: extraction.skippedCount,
       mediaFiles: extraction.mediaFiles.length
     });
-    const choice = chooseBestTranscriptCandidate(extraction.transcriptCandidates.map((candidate) => ({
-      filename: candidate.sourcePath, sample: candidate.sample
-    })));
-    const transcript = extraction.transcriptCandidates.find((candidate) => candidate.sourcePath === choice?.filename);
-    if (!transcript) throw new PipelineError('NO_TRANSCRIPT');
+    const choices = listTranscriptOptions(extraction.transcriptCandidates, extraction.mediaFiles);
+    if (choices.length === 0) throw new PipelineError('NO_TRANSCRIPT');
+    const choice = transcriptChoice
+      ? transcriptChoice.archiveFingerprint === extraction.archiveFingerprint && choices.find((item) => item.index === transcriptChoice.index)
+      : choices.length === 1 && choices[0];
+    if (!choice) throw new TranscriptChoiceRequired(extraction.archiveFingerprint, choices);
+    const transcript = extraction.transcriptCandidates[choice.index];
     if (transcript.sizeBytes > MAX_TRANSCRIPT_BYTES) throw new PipelineError('ARCHIVE_LIMIT', 'Transcript exceeds the 16 MiB parsing limit.');
-    logger.debug('Selected transcript filename', transcript.filename);
+    logger.debug('Transcript selected', { textFiles: extraction.transcriptCandidates.length });
 
     const occurrences = new Map<string, number>();
     const extractedMediaFiles = [...extraction.mediaFiles, ...extraction.transcriptCandidates.filter((candidate) => candidate !== transcript)]
@@ -87,11 +91,13 @@ export async function importWhatsAppZip({
         };
       });
     const chatText = await FileSystem.readAsStringAsync(transcript.uri);
-    const parsedChat = await parseWhatsAppChatTextAsync(chatText, extractedMediaFiles);
+    const parsedChat = await parseWhatsAppChatTextAsync(chatText, extractedMediaFiles, {
+      timeZone, skippedPaths: extraction.skippedEntries.map((entry) => entry.sourcePath)
+    });
     logger.debug('Number of parsed messages', parsedChat.preview.totalMessages);
     if (extractedMediaFiles.length === 0) {
       logger.warn('No supported media files found in export', {
-        txtFiles: extraction.transcriptCandidates.map((candidate) => candidate.filename),
+        textFiles: extraction.transcriptCandidates.length,
         chatRecords: parsedChat.records.length
       });
     }
@@ -100,21 +106,24 @@ export async function importWhatsAppZip({
       extractedMediaFiles, parsedChat.records, parsedChat.timeZone, parsedChat.timeZoneAssumed
     );
     const transcriptFile = { ...buildTranscriptFile(transcript.uri, transcript.filename, parsedChat), sizeBytes: transcript.sizeBytes };
-    const mediaFiles = [transcriptFile, ...matchedMediaFiles];
-    logger.debug('Number of media references matched', mediaFiles.filter((file) => file.matchedRecord).length);
-    const importSummary = buildImportSummary(mediaFiles, parsedChat.records.length, parsedChat.skippedLines.length, {
+    const chosenTranscript = { ...transcriptFile, sourceTranscriptPath: transcript.sourcePath };
+    const mediaFiles = [chosenTranscript, ...matchedMediaFiles.map((file) => file.matchedRecord
+      ? { ...file, sourceTranscriptPath: transcript.sourcePath } : file)];
+    logger.debug('Number of media references matched', parsedChat.records.length);
+    const importSummary = buildImportSummary(matchedMediaFiles, parsedChat, {
       extractedCount: extraction.extractedCount,
       skippedCount: extraction.skippedCount,
       skippedEntries: extraction.skippedEntries,
       extractionMode: extraction.extractionMode
     });
 
-    logger.debug('mediaCategorizationSummary', importSummary);
+    logger.debug('Attachment reconciliation', { references: parsedChat.attachmentReferences,
+      missing: parsedChat.missingAttachmentReferences, ambiguous: parsedChat.ambiguousAttachmentReferences });
     logger.info('Import completed', {
       matchedMedia: importSummary.matchedMedia,
       photos: importSummary.photos,
       videos: importSummary.videos,
-      other: mediaFiles.length - importSummary.photos - importSummary.videos
+      other: matchedMediaFiles.length - importSummary.photos - importSummary.videos
     });
 
     return {
@@ -163,6 +172,8 @@ function buildTranscriptFile(
     matchedRecord: record,
     dateSource: dateIso ? 'chat' : 'none',
     dateIso,
+    datePrecision: parsedChat.latestPrecision,
+    dateAmbiguous: parsedChat.latestAmbiguous,
     timeZone: parsedChat.timeZone,
     timeZoneAssumed: parsedChat.timeZoneAssumed,
     transcriptPreview: parsedChat.preview
@@ -171,24 +182,32 @@ function buildTranscriptFile(
 
 function buildImportSummary(
   mediaFiles: ExtractedMediaFile[],
-  chatRecords: number,
-  skippedChatLines: number,
+  parsed: ChatParseResult,
   extraction: { extractedCount: number; skippedCount: number; skippedEntries: ImportSummary['skippedEntries']; extractionMode: 'native-selective' }
 ): ImportSummary {
-  const exportedMediaFiles = mediaFiles.filter((file) => file.sourceKind !== 'chat-transcript');
-  const matchedMedia = exportedMediaFiles.filter((file) => file.matchedRecord).length;
-  const senders = new Set(mediaFiles.map(getMediaSender)).size;
+  const matchedMedia = parsed.records.length;
   const count = (type: string) => mediaFiles.filter((file) => file.mediaType === type).length;
+  const sourceCount = (source: ExtractedMediaFile['dateSource']) => mediaFiles.filter((file) => file.dateSource === source).length;
 
   return {
-    chatRecords,
-    skippedChatLines,
+    chatRecords: matchedMedia,
+    skippedChatLines: parsed.skippedLines.length,
+    parsedMessages: parsed.preview.totalMessages,
+    attachmentReferences: parsed.attachmentReferences,
+    missingAttachmentReferences: parsed.missingAttachmentReferences,
+    ambiguousAttachmentReferences: parsed.ambiguousAttachmentReferences,
+    excludedAttachmentReferences: parsed.excludedAttachmentReferences,
+    undatableAttachmentReferences: parsed.undatableAttachmentReferences,
+    omittedMediaMessages: parsed.omittedMediaMessages,
+    filenameDates: sourceCount('filename'),
+    archiveDates: sourceCount('zip-entry'),
+    undatedFiles: sourceCount('none'),
     extractedEntries: extraction.extractedCount,
     skippedZipEntries: extraction.skippedCount,
     skippedEntries: extraction.skippedEntries,
     matchedMedia,
-    unmatchedMedia: exportedMediaFiles.length - matchedMedia,
-    senders,
+    unmatchedMedia: mediaFiles.length - matchedMedia,
+    senders: parsed.senderCount,
     photos: count('photo'),
     videos: count('video'),
     voice: count('voice'),

@@ -5,7 +5,7 @@ import { attachChatRecordsToMedia } from '../src/lib/matcher';
 import type { ExtractedMediaFile } from '../src/types/media';
 
 const sample = `31/12/2024, 18:42 - Avi Cohen: <attached: IMG-20241231-WA0001.jpg>
-01/01/2025, 09:15 - משה לוי: VID-20250101-WA0002.mp4
+01/01/2025, 09:15 - משה לוי: VID-20250101-WA0002.mp4 (file attached)
 02/01/2025, 10:00 - System message without media`;
 
 function parse(text: string, filenames: string[] = [], previewLimit?: number) {
@@ -65,14 +65,14 @@ IMG-20241231-WA0001.jpg (file attached)
 
     expect(result.records).toHaveLength(1);
     expect(result.records[0].filename).toBe('IMG-20241231-WA0001.jpg');
-    expect(result.skippedLines).toHaveLength(1);
+    expect(result.skippedLines).toHaveLength(0);
   });
 
   it('skips media omitted lines without throwing', () => {
     const result = parse('31/12/2024, 18:42 - Sender: image omitted');
 
     expect(result.records).toHaveLength(0);
-    expect(result.skippedLines).toHaveLength(1);
+    expect(result.skippedLines).toHaveLength(0);
   });
 
   it('reads the latest message date even when the chat has no media', () => {

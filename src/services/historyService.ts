@@ -1,5 +1,5 @@
 import type { ExportHistoryItem, SaveFileResult } from '../types/media';
-import { historyDatesVerified, normalizeHistoryItem } from '../store/historyLogic';
+import { createdOutputPendingDeletion, historyDatesVerified, normalizeHistoryItem, normalizeHistoryResult, outputAddress } from '../store/historyLogic';
 
 export type HistoryStorage = {
   read: (name: string) => Promise<string | null>;
@@ -50,13 +50,53 @@ export class HistoryRepository {
   }
 
   remove(id: string): Promise<void> {
+    return this.serial(async () => this.removeRecord(id, await this.reconcile()));
+  }
+
+  deleteCreatedOutputs(id: string, removeFiles: (rows: SaveFileResult[]) => Promise<string[]>):
+    Promise<{ deleted: number; failed: number }> {
     return this.serial(async () => {
       const items = await this.reconcile();
-      const item = items.find((entry) => entry.id === id);
-      if (item) await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ version: 2, summary: item, results: [], deleted: true }));
-      await this.writeIndex(items.filter((entry) => entry.id !== id));
-      await this.storage.remove(historyDetailFileName(id));
+      const detail = await this.detail(id);
+      if (!detail) throw new Error('History details are unavailable.');
+      const pending = detail.results.filter(createdOutputPendingDeletion);
+      if (!pending.length) return { deleted: 0, failed: 0 };
+
+      // Old records can reference the same published handle in two claimed saves.
+      // A skip may reference the original, but never establishes another owner.
+      const shared = new Set<string>();
+      for (const other of items) {
+        if (other.id === id) continue;
+        for (const row of (await this.detail(other.id))?.results ?? []) {
+          if (row.ok && row.outcome !== 'skipped' && !row.outputDeleted) {
+            for (const alias of outputAliases(row, other)) shared.add(alias);
+          }
+        }
+      }
+      const deletable = pending.filter((row) => !outputAliases(row, detail.summary).some((alias) => shared.has(alias)));
+      const removed = new Set(deletable.length ? await removeFiles(deletable) : []);
+      const results = detail.results.map((row) => {
+        if (!createdOutputPendingDeletion(row)) return row;
+        const address = outputAddress(row);
+        return address && removed.has(address) && !outputAliases(row, detail.summary).some((alias) => shared.has(alias))
+          ? { ...row, outputDeleted: true, outputDeleteFailed: false }
+          : { ...row, outputDeleteFailed: true };
+      });
+      const failed = results.filter(createdOutputPendingDeletion).length;
+      if (failed) {
+        await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ ...detail, results }));
+      } else {
+        await this.removeRecord(id, items);
+      }
+      return { deleted: pending.length - failed, failed };
     });
+  }
+
+  private async removeRecord(id: string, items: ExportHistoryItem[]) {
+    const item = items.find((entry) => entry.id === id);
+    if (item) await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ version: 2, summary: item, results: [], deleted: true }));
+    await this.writeIndex(items.filter((entry) => entry.id !== id));
+    await this.storage.remove(historyDetailFileName(id));
   }
 
   clear(): Promise<void> {
@@ -105,7 +145,10 @@ export class HistoryRepository {
     const items = [...summaries.values()].sort((a, b) => b.exportTimestampIso.localeCompare(a.exportTimestampIso)).slice(0, historyLimit);
     for (const item of items) {
       delete item.detailsMissing;
-      if (!await this.detail(item.id)) item.detailsMissing = true;
+      if (!await this.detail(item.id)) {
+        item.detailsMissing = true;
+        item.allFilesHadTimestampsFixed = false;
+      }
     }
     if ((index !== null || items.length > 0 || legacy.length > 0 || deleted.size > 0)
       && JSON.stringify(index) !== JSON.stringify({ version: 2, items })) await this.writeIndex(items);
@@ -146,7 +189,7 @@ function parseDetail(text: string | null): Detail | null {
   const value = parse(text);
   if (!isObject(value) || value.version !== 2 || !isSummary(value.summary) || !Array.isArray(value.results)) return null;
   if (!value.results.every((result: unknown) => isObject(result) && typeof result.filename === 'string' && typeof result.ok === 'boolean')) return null;
-  return { version: 2, summary: value.summary, results: value.results as SaveFileResult[], deleted: value.deleted === true };
+  return { version: 2, summary: value.summary, results: (value.results as SaveFileResult[]).map(normalizeHistoryResult), deleted: value.deleted === true };
 }
 
 function preserveFolderGrant(item: ExportHistoryItem, previous?: ExportHistoryItem): ExportHistoryItem {
@@ -157,6 +200,24 @@ function preserveFolderGrant(item: ExportHistoryItem, previous?: ExportHistoryIt
     || !destination.trim() || destination !== oldDestination) return item;
   // Cold completion replay lacks the grant; retain only this session's exact known destination.
   return { ...item, folderTreeUri: previous.folderTreeUri };
+}
+
+/** A legacy path and a mediated URI can name the same physical output. */
+function outputAliases(row: SaveFileResult, record: ExportHistoryItem): string[] {
+  const aliases = new Set<string>();
+  for (const value of [row.insertedUri, row.scannedUri, row.outputPath]) {
+    if (!value) continue;
+    if (value.startsWith('content://')) {
+      aliases.add(value);
+      const media = /^content:\/\/media\/(external|external_primary)\/(?:images\/media|video\/media|audio\/media|file|downloads)\/(\d+)$/.exec(value);
+      if (media) aliases.add(`media-primary:${media[2]}`);
+    } else if (value.startsWith('/')) {
+      aliases.add(value.replace(/^\/(?:sdcard|storage\/self\/primary)\//, '/storage/emulated/0/').toLowerCase());
+    } else {
+      aliases.add(JSON.stringify([record.folderTreeUri ?? '', value]));
+    }
+  }
+  return [...aliases];
 }
 
 function historySummary(item: ExportHistoryItem, results: SaveFileResult[]): ExportHistoryItem {
@@ -191,7 +252,7 @@ function mergeResults(previous: SaveFileResult[], current: SaveFileResult[]): Sa
     const key = outputKey(result);
     const old = merged.get(key);
     if (result.outcome === 'skipped' && old?.ok && (old.outcome === 'saved' || old.outcome === undefined)) continue;
-    merged.set(key, result);
+    merged.set(key, old?.outputDeleted ? { ...result, outputDeleted: true } : result);
   }
   return [...merged.values()];
 }

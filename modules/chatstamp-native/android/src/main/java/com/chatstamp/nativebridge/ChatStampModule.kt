@@ -9,6 +9,7 @@ import android.os.Environment
 import android.os.Parcelable
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
@@ -206,7 +207,25 @@ class ChatStampModule : Module() {
         ?.let { uris.add(it) }
     }
 
-    target.path?.let { publicFolderDocumentUri(it) }?.let { uris.add(it) }
+    if (treeUri != null) {
+      // Provider document IDs may be opaque. Resolve the saved display-name path
+      // against the original tree instead of constructing a child document ID.
+      val granted = context.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isReadPermission }
+      if (!granted) return emptyList()
+      if (uris.isEmpty()) runCatching {
+        val rootLabel = DocumentsContract.getTreeDocumentId(treeUri).replace(':', '/')
+        val path = target.path ?: return@runCatching
+        if (path != rootLabel && !path.startsWith("$rootLabel/")) return@runCatching
+        var folder = DocumentFile.fromTreeUri(context, treeUri) ?: return@runCatching
+        for (segment in path.removePrefix(rootLabel).trim('/').split('/').filter { it.isNotEmpty() }) {
+          if (segment == "." || segment == "..") return@runCatching
+          folder = folder.findFile(segment)?.takeIf { it.isDirectory } ?: return@runCatching
+        }
+        uris.add(folder.uri)
+      }
+    } else {
+      target.path?.let { publicFolderDocumentUri(it) }?.let { uris.add(it) }
+    }
     return uris.distinctBy { it.toString() }
   }
 
@@ -214,9 +233,11 @@ class ChatStampModule : Module() {
     val attempts = listOf(
       Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       },
       Intent(Intent.ACTION_VIEW).apply {
         data = uri
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
     )
     return attempts.any { tryStartActivity(it) }
@@ -279,8 +300,8 @@ class ChatStampModule : Module() {
   private fun deleteOutputFiles(files: List<DeleteOutputFile>): Map<String, Any?> {
     val resolver = context.contentResolver
     val results = files.map { file ->
-      val uri = file.uri?.let(Uri::parse) ?: file.path?.let(::ownedMediaUriForPath)
       val deleted = runCatching {
+        val uri = file.uri?.let(Uri::parse) ?: file.path?.let(::ownedMediaUriForPath)
         when {
           uri == null -> false
           DocumentsContract.isDocumentUri(context, uri) ->
@@ -291,7 +312,7 @@ class ChatStampModule : Module() {
           else -> false
         }
       }.getOrDefault(false)
-      mapOf("target" to (uri?.toString() ?: file.path), "deleted" to deleted,
+      mapOf("target" to (file.uri ?: file.path), "deleted" to deleted,
         "reason" to if (deleted) null else "The file is unavailable or Android requires permission to delete it.")
     }
     return mapOf("deleted" to results.count { it["deleted"] == true },

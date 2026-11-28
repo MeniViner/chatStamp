@@ -1,4 +1,10 @@
-# Dependency audit — 2026-11-18
+# Dependency audit
+
+## 2026-11-28 audit follow-up
+
+With the SDK 55 lockfile, the fresh npm audit returned 11 affected package entries, nine moderate and two high. The Expo compatibility check passed. The registry's proposed automatic fixes for these paths require changing the Expo major version. A separately tested dependency upgrade remains open. These counts include transitive parent entries. No device exploitability assessment was performed.
+
+## 2026-11-18 checkpoint
 
 `npm audit --json` after compatible locked updates reports **11 package findings:
 9 moderate, 2 high, 0 critical**, down from 37 (1 critical, 14 high, 21 moderate,

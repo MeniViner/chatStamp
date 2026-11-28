@@ -2,7 +2,11 @@
 
 chatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
 
-## Current status
+## Current source — 28 November 2026
+
+The audit corrections build on the merged 0.2.3/code 17 source. An attachment is attributed only when an explicit reference identifies it. Before saving, check the transcript, the source time zone and the counts of missing or unlinked media. History distinguishes files this operation created from duplicates and retains deletion receipts. See [verification](docs/VERIFICATION.md) and [remaining acceptance gaps](docs/KNOWN_RISKS.md) for the scope of testing. Play release status is recorded separately by version.
+
+## Historical checkpoint — code 14
 
 Production **com.menis10tec.chatstamp**, isolated QA **com.menis10tec.chatstamp.qa**. Signed **0.2.0 (14)** implements the owner's long-title, active-filter, internal transcript, RTL-arrow and categorized Settings requests. The existing external upload key is retained; [PR #1](https://github.com/MeniViner/chatStamp/pull/1) remains open/unmerged.
 

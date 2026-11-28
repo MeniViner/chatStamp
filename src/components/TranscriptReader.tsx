@@ -1,9 +1,11 @@
 import React from 'react';
-import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ActivityIndicator, Button, Chip, IconButton, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { readTranscriptPage, type TranscriptPage } from '../services/transcriptReader';
+import { readTranscriptPage, searchTranscriptSections, type TranscriptSearch, type TranscriptPage } from '../services/transcriptReader';
+import { indexColonFilenames } from '../lib/chatParser';
+import { usePipelineStore } from '../store/pipelineStore';
 import { senderColorIndex, toTranscriptEntries, transcriptSenders, type TranscriptEntry } from '../lib/transcriptMessages';
 import { useAppTheme } from '../theme/useAppTheme';
 import { radius, spacing } from '../theme/designTokens';
@@ -39,12 +41,28 @@ function TranscriptDocument({ uri, filename }: Props) {
     return () => { alive = false; };
   }, [position.offset, retry, uri]);
   const current = page?.offset === position.offset ? page : undefined;
-  const entries = React.useMemo(() => current ? toTranscriptEntries(current.text) : [], [current]);
+  const files = usePipelineStore((state) => state.mediaFiles);
+  const colonFiles = React.useMemo(() => indexColonFilenames(files), [files]);
+  const entries = React.useMemo(() => current ? toTranscriptEntries(current.text, colonFiles) : [], [current, colonFiles]);
   const senders = React.useMemo(() => transcriptSenders(entries), [entries]);
   const needle = query.trim().toLocaleLowerCase();
+  const searchAll = Boolean(needle && current && (current.offset > 0 || current.nextOffset !== null));
+  const [searchResult, setSearchResult] = React.useState<{ query: string; result?: TranscriptSearch; error?: boolean }>();
+  React.useEffect(() => {
+    if (!searchAll) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void searchTranscriptSections(uri, needle, () => cancelled).then(result => {
+        if (!cancelled) setSearchResult({ query: needle, result });
+      }, () => { if (!cancelled) setSearchResult({ query: needle, error: true }); });
+    }, 180);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [needle, searchAll, uri, retry]);
+  const searchState = searchResult?.query === needle ? searchResult : undefined;
   const visible = React.useMemo(() => needle
     ? entries.filter((entry) => entry.kind !== 'day' && `${entry.kind === 'message' ? entry.sender : ''} ${entry.body}`.toLocaleLowerCase().includes(needle))
     : entries, [entries, needle]);
+  const [openedHit, setOpenedHit] = React.useState<{ offset: number; excerpt: string }>();
   const previous = position.previous.length > 0;
   const palette = senderPalettes[theme.dark ? 'dark' : 'light'];
 
@@ -71,10 +89,15 @@ function TranscriptDocument({ uri, filename }: Props) {
   if (!current) return <View style={styles.status}><ActivityIndicator accessibilityLabel={t('viewer.transcriptLoading')} /></View>;
 
   return <View style={styles.reader}>
-    {entries.length ? <View style={styles.toolbar}>
+    {current.continued ? <Text variant="bodySmall" style={styles.centerText}>{t('viewer.transcriptContinued')}</Text> : null}
+    {!searching && openedHit?.offset === current.offset ? <View style={styles.hit}>
+      <Text variant="labelMedium">{t('viewer.transcriptSearchResult')}</Text>
+      <Text selectable>{openedHit.excerpt}</Text>
+    </View> : null}
+    {entries.length || current.offset > 0 || current.nextOffset !== null ? <View style={styles.toolbar}>
       {searching ? <View style={[styles.search, { backgroundColor: surfaceRoles(theme).raised }]}>
         <MaterialCommunityIcons name="magnify" size={20} color={theme.colors.onSurfaceVariant} importantForAccessibility="no" />
-        <TextInput value={query} onChangeText={setQuery} autoFocus placeholder={t('viewer.transcriptSearch')}
+        <TextInput value={query} maxLength={200} onChangeText={setQuery} autoFocus placeholder={t('viewer.transcriptSearch')}
           placeholderTextColor={theme.colors.onSurfaceVariant} accessibilityLabel={t('viewer.transcriptSearch')}
           style={[styles.searchInput, { color: theme.colors.onSurface }]} />
         <IconButton icon="close" size={24} style={styles.touchTarget} accessibilityLabel={t('common.close')} onPress={() => { setQuery(''); setSearching(false); }} />
@@ -86,17 +109,30 @@ function TranscriptDocument({ uri, filename }: Props) {
             style={{ backgroundColor: me === sender ? theme.colors.secondaryContainer : surfaceRoles(theme).raised }}
             textStyle={{ color: me === sender ? theme.colors.onSecondaryContainer : theme.colors.onSurface }}>{sender}</Chip>)}
         </ScrollView> : <View style={styles.flex} />}
-        <IconButton icon="magnify" accessibilityLabel={t('viewer.transcriptSearch')} onPress={() => setSearching(true)} />
+        <IconButton icon="magnify" accessibilityLabel={t('viewer.transcriptSearch')} onPress={() => { setOpenedHit(undefined); setSearching(true); }} />
       </>}
     </View> : null}
-    {needle ? <Text variant="labelMedium" accessibilityLiveRegion="polite" style={[styles.matches, { color: theme.colors.onSurfaceVariant }]}>
+    {needle && !searchAll ? <Text variant="labelMedium" accessibilityLiveRegion="polite" style={[styles.matches, { color: theme.colors.onSurfaceVariant }]}>
       {t(visible.length ? 'viewer.transcriptMatches' : 'viewer.transcriptNoMatches', { count: visible.length })}
     </Text> : null}
-    {entries.length ? <FlatList key={current.offset} data={visible} keyExtractor={(entry) => entry.key} renderItem={renderEntry}
+    {searchAll ? searchState?.error ? <Button onPress={() => { setSearchResult(undefined); setRetry(value => value + 1); }}>{t('viewer.transcriptRetry')}</Button>
+      : !searchState?.result ? <ActivityIndicator accessibilityLabel={t('viewer.transcriptLoading')} />
+      : <FlatList data={searchState.result.hits} keyExtractor={hit => String(hit.section)} style={styles.flex}
+          ListEmptyComponent={<Text accessibilityLiveRegion="polite">{t('viewer.transcriptNoMatches')}</Text>}
+          renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.hit} onPress={() => {
+            const offsets = searchState.result!.offsets;
+            setPosition({ offset: offsets[item.section - 1], previous: offsets.slice(0, item.section - 1) });
+            setOpenedHit({ offset: offsets[item.section - 1], excerpt: item.excerpt });
+            setQuery(''); setSearching(false);
+          }}>
+            <Text variant="labelLarge">{t('viewer.transcriptSection', { current: item.section })}</Text>
+            <Text>{item.excerpt}</Text>
+          </Pressable>} />
+      : entries.length ? <FlatList key={current.offset} data={visible} keyExtractor={(entry) => entry.key} renderItem={renderEntry}
       style={styles.flex} contentContainerStyle={styles.content} accessibilityLabel={filename} nestedScrollEnabled
       initialNumToRender={24} maxToRenderPerBatch={24} windowSize={9} keyboardShouldPersistTaps="handled" />
       : <View style={styles.status}><Text selectable style={[styles.centerText, { color: theme.colors.onSurfaceVariant }]}>{t('viewer.transcriptEmpty')}</Text></View>}
-    <View style={[styles.footer, { borderTopColor: theme.colors.outlineVariant }]}>
+    {!searchAll ? <View style={[styles.footer, { borderTopColor: theme.colors.outlineVariant }]}>
       {previous || current.nextOffset !== null ? <>
         <Text variant="labelMedium" style={[styles.centerText, { color: theme.colors.onSurfaceVariant }]}>{t('viewer.transcriptSection', { current: position.previous.length + 1 })}</Text>
         <View style={styles.controls}>
@@ -110,7 +146,7 @@ function TranscriptDocument({ uri, filename }: Props) {
         </View>
       </> : null}
       {current.nextOffset === null ? <Text variant="labelMedium" style={[styles.centerText, { color: theme.colors.onSurfaceVariant }]}>{t('viewer.transcriptEnd')}</Text> : null}
-    </View>
+    </View> : null}
   </View>;
 }
 
@@ -145,6 +181,7 @@ const MessageBubble = React.memo(function MessageBubble({ entry, mine, showName,
 });
 
 const styles = StyleSheet.create({
+  hit: { padding: 12, minHeight: 48 },
   reader: { flex: 1, width: '100%' }, flex: { flex: 1, minWidth: 0 },
   toolbar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingStart: spacing.smallGap },
   people: { alignItems: 'center', gap: 6, paddingEnd: spacing.smallGap },

@@ -1,4 +1,5 @@
 import type { MediaType, SaveFileResult } from '../types/media';
+import { createdOutputPendingDeletion, outputAddress } from '../store/historyLogic';
 import { getMimeTypeForMedia } from '../lib/mediaClassifier';
 import { getChatStampNativeModule } from './chatStampNativeModule';
 import { MAX_SHARE_FILES, selectShareableOutputFiles, ShareLimitError } from '../lib/outputSharing';
@@ -29,14 +30,14 @@ export async function shareOutputFiles(results: readonly SaveFileResult[], categ
 }
 
 export async function deleteOutputFiles(results: SaveFileResult[]) {
-  return getChatStampNativeModule().deleteOutputFilesAsync(
-    results
-      .filter((result) => result.outputPath || result.scannedUri || result.insertedUri)
-      .map((result) => ({
-        uri: result.insertedUri ?? result.scannedUri ?? (result.outputPath?.startsWith('content://') ? result.outputPath : null),
-        path: result.outputPath?.startsWith('content://') ? null : result.outputPath
-      }))
-  );
+  const targets = results.filter((row) => createdOutputPendingDeletion(row) && outputAddress(row));
+  if (!targets.length) return [];
+  const response = await getChatStampNativeModule().deleteOutputFilesAsync(targets.map((row) => {
+    const { uri, path } = outputFileToShareTarget(row);
+    return { uri, path };
+  }));
+  // A partial or malformed response cannot authorize removing a history row.
+  return response.results?.filter((entry) => entry.deleted && entry.target).map((entry) => entry.target!) ?? [];
 }
 
 function mimeTypeForResult(result: SaveFileResult): string {

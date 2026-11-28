@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
+import { formatSourceDate } from '../lib/dateEvidence';
 import { outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
 import { dayKeyAt, selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
@@ -34,7 +35,9 @@ export function FileSelectionScreen() {
   const [search, setSearch] = React.useState(false), [filters, setFilters] = React.useState(false), [discard, setDiscard] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
   const [senders, setSenders] = React.useState<ReadonlySet<string> | null>(null);
-  const [from, setFrom] = React.useState(''), [to, setTo] = React.useState(''), [newest, setNewest] = React.useState(true);
+  const [range, setRange] = React.useState({ from: '', to: '' });
+  const [draftRange, setDraftRange] = React.useState(range);
+  const [newest, setNewest] = React.useState(true);
   const [currentId, setCurrentId] = React.useState<string | null>(null), [listWidth, setListWidth] = React.useState(dimensions.width - 48);
   const saveReserved = React.useRef(false);
   const saveGeneration = React.useRef(0), alive = React.useRef(true);
@@ -51,18 +54,24 @@ export function FileSelectionScreen() {
     const rawSender = getMediaSender(file), millis = getMediaSaveTime(file), date = getMediaDateIso(file);
     return { id: file.id, filename: file.filename, uri: file.uri, mediaType: file.mediaType, sourceKind: file.sourceKind, sizeBytes: file.sizeBytes, dateMillis: millis,
       sender: rawSender === UNKNOWN_SENDER ? t('fileSelection.unknownSender') : rawSender === CHAT_TRANSCRIPT_SENDER ? t('picker.transcript') : rawSender,
-      dateLabel: date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat(i18n.resolvedLanguage ?? 'en', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(date)) : t('picker.date.missing'),
-      dateBadge: millis === undefined ? 'missing' : isApproximateDate(file) ? 'approximate' : 'known', dayKey: dayKeyAt(millis, timeZone) };
+      dateLabel: date && Number.isFinite(Date.parse(date)) ? formatSourceDate(date, file.datePrecision, i18n.resolvedLanguage ?? 'en', file.timeZone ?? timeZone) : t('picker.date.missing'),
+      dateBadge: millis === undefined ? 'missing' : isApproximateDate(file) ? 'approximate' : 'known', dayKey: dayKeyAt(millis, file.timeZone ?? timeZone) };
   }), [mediaFiles, i18n.resolvedLanguage, t, timeZone]);
   const senderOptions = React.useMemo(() => [...new Set(allItems.map((item) => item.sender))], [allItems]);
   const validDate = (value: string) => value === '' || (/^\d{4}-\d{2}-\d{2}$/.test(value) && dayKeyAt(Date.parse(`${value}T12:00:00Z`), 'UTC') === value);
-  const datesValid = validDate(from) && validDate(to) && (!from || !to || from <= to);
+  const datesValid = validDate(draftRange.from) && validDate(draftRange.to)
+    && (!draftRange.from || !draftRange.to || draftRange.from <= draftRange.to);
+  const { from, to } = filters && datesValid ? draftRange : range;
+  function openFilters() {
+    setDraftRange(range);
+    setFilters(true);
+  }
   const baseItems = React.useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     return allItems.filter((item) => (!senders || senders.has(item.sender))
       && (!normalized || `${item.filename} ${item.sender}`.toLocaleLowerCase().includes(normalized))
-      && (!from || !datesValid || (item.dayKey !== null && item.dayKey >= from))
-      && (!to || !datesValid || (item.dayKey !== null && item.dayKey <= to)))
+      && (!from || (item.dayKey !== null && item.dayKey >= from))
+      && (!to || (item.dayKey !== null && item.dayKey <= to)))
       .sort((a, b) => {
         const aTranscript = a.sourceKind === 'chat-transcript', bTranscript = b.sourceKind === 'chat-transcript';
         if (aTranscript !== bTranscript) return aTranscript ? -1 : 1;
@@ -70,7 +79,7 @@ export function FileSelectionScreen() {
         if (b.dateMillis === undefined) return -1;
         return (newest ? -1 : 1) * (a.dateMillis - b.dateMillis);
       });
-  }, [allItems, datesValid, from, newest, query, senders, to]);
+  }, [allItems, from, newest, query, senders, to]);
   const visibleItems = React.useMemo(() => baseItems.filter((item) => inTab(item, tab)), [baseItems, tab]);
   const visibleIds = React.useMemo(() => visibleItems.map((item) => item.id), [visibleItems]);
   const { thumbnails, onViewableIds, onThumbnailError } = useMediaThumbnails(visibleItems);
@@ -121,7 +130,7 @@ export function FileSelectionScreen() {
   }, [cancelPendingSave, currentId, dismissViewer, filters, search]);
   React.useEffect(() => { if (currentId && !visibleIds.includes(currentId)) dismissViewer(); }, [currentId, dismissViewer, visibleIds]);
   return <WizardScreen stage="selectFiles" titleMode="compact" title={zipName ? outputChatName(zipName) : t('outputFolders.importedChat')} onBack={() => { cancelPendingSave(); setDiscard(true); }}
-    actions={<><IconButton icon="magnify" accessibilityLabel={t('picker.search')} onPress={() => setSearch((value) => !value)} /><IconButton icon="filter-variant" accessibilityLabel={t('picker.filters')} onPress={() => setFilters(true)} /><IconButton icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => { cancelPendingSave(); Keyboard.dismiss(); openOverlay('settings'); }} /></>}
+    actions={<><IconButton icon="magnify" accessibilityLabel={t('picker.search')} onPress={() => setSearch((value) => !value)} /><IconButton icon="filter-variant" accessibilityLabel={t('picker.filters')} onPress={openFilters} /><IconButton icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => { cancelPendingSave(); Keyboard.dismiss(); openOverlay('settings'); }} /></>}
     footer={<SelectionFooter {...totals} saving={startingSave} state={allState} onToggleAll={toggleAll} onSave={save} />}>
     {search ? <Searchbar value={query} onChangeText={setQuery} placeholder={t('picker.search')} accessibilityLabel={t('picker.search')} autoFocus
       style={[styles.search, { backgroundColor: theme.colors.surfaceContainerHigh ?? theme.colors.surfaceVariant }]} /> : null}
@@ -137,29 +146,44 @@ export function FileSelectionScreen() {
       })}
     </ScrollView>
     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.rangeHint')}</Text>
-    {Boolean(importSummary?.skippedZipEntries) ? <Button compact onPress={() => setSummaryOpen(true)}>{t('picker.skippedEntries', { count: importSummary?.skippedZipEntries })}</Button> : null}
+    {importSummary ? <Button compact onPress={() => setSummaryOpen(true)} accessibilityHint={t('picker.importSummary')}>
+      {t('picker.matchCoverage', { matched: importSummary.matchedMedia, total: importSummary.matchedMedia + importSummary.unmatchedMedia })}
+    </Button> : null}
     <View style={styles.list} onLayout={({ nativeEvent }) => setListWidth(nativeEvent.layout.width)}>
       <MediaSelectionList items={visibleItems} selectedIds={selectedIds} thumbnails={thumbnails} columns={dimensions.width >= 600 ? 5 : 3} width={listWidth}
         onOpen={page} onToggle={toggle} onSetSelection={setSelection} onViewableIds={onViewableIds} onThumbnailError={onThumbnailError}
         playingAudioId={audio.status.playing ? audio.activeId : undefined} onPlayAudio={playAudio} />
     </View>
     {audio.activeId && !currentId ? <View style={styles.inlineAudio}><Text>{t(audio.error ? 'viewer.audioError' : !audio.status.isLoaded ? 'viewer.loading' : 'viewer.audioProgress', { current: Math.floor(audio.status.currentTime), total: Math.floor(audio.status.duration) })}</Text><Button onPress={audio.stop}>{t('viewer.pause')}</Button></View> : null}
-    <PremiumBottomSheet visible={filters} title={t('picker.filters')} onDismiss={() => setFilters(false)} footer={<PrimaryButton onPress={() => setFilters(false)} disabled={!datesValid}>{t('picker.apply')}</PrimaryButton>}>
+    <PremiumBottomSheet visible={filters} title={t('picker.filters')} onDismiss={() => setFilters(false)} footer={<PrimaryButton onPress={() => { if (datesValid) { setRange(draftRange); setFilters(false); } }} disabled={!datesValid}>{t('picker.apply')}</PrimaryButton>}>
       <Text variant="titleMedium">{t('picker.senders')}</Text>
       <View style={styles.senderChips}>{senderOptions.map((sender) => <Chip key={sender} selected={!senders || senders.has(sender)} onPress={() => setSenders((old) => {
         const next = new Set(old ?? senderOptions); if (next.has(sender)) next.delete(sender); else next.add(sender); return next;
       })}>{sender}</Chip>)}</View>
       <Text variant="titleMedium">{t('picker.dateRange')}</Text>
-      <TextInput label={t('picker.from')} value={from} onChangeText={setFrom} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.from')} error={!datesValid} />
-      <TextInput label={t('picker.to')} value={to} onChangeText={setTo} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.to')} error={!datesValid} />
+      <TextInput label={t('picker.from')} value={draftRange.from} onChangeText={(value) => setDraftRange(previous => ({ ...previous, from: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.from')} error={!datesValid} />
+      <TextInput label={t('picker.to')} value={draftRange.to} onChangeText={(value) => setDraftRange(previous => ({ ...previous, to: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.to')} error={!datesValid} />
       {!datesValid ? <Text accessibilityRole="alert">{t('picker.invalidDate')}</Text> : null}
       <Text variant="titleMedium">{t('picker.sort')}</Text>
       <View style={styles.senderChips}><Chip selected={newest} onPress={() => setNewest(true)}>{t('picker.newest')}</Chip><Chip selected={!newest} onPress={() => setNewest(false)}>{t('picker.oldest')}</Chip></View>
-      <Button onPress={() => { setSenders(null); setFrom(''); setTo(''); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
+      <Button onPress={() => { setSenders(null); setDraftRange({ from: '', to: '' }); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
     </PremiumBottomSheet>
     <PremiumBottomSheet visible={summaryOpen} title={t('picker.importSummary')} onDismiss={() => setSummaryOpen(false)} scrollable={false}>
-      <Text>{t('picker.skippedSample', { shown: importSummary?.skippedEntries?.length ?? 0, total: importSummary?.skippedZipEntries ?? 0 })}</Text>
       <FlatList data={importSummary?.skippedEntries ?? []} keyExtractor={(entry, index) => `${index}:${entry.sourcePath}`}
+        ListHeaderComponent={importSummary ? <View style={styles.summary}>
+          <Text>{t('picker.messageCounts', { messages: importSummary.parsedMessages ?? 0, senders: importSummary.senders,
+            unparsed: importSummary.skippedChatLines })}</Text>
+          <Text>{t('picker.matchCoverage', { matched: importSummary.matchedMedia, total: importSummary.matchedMedia + importSummary.unmatchedMedia })}</Text>
+          <Text>{t('picker.referenceCounts', { references: importSummary.attachmentReferences ?? 0, missing: importSummary.missingAttachmentReferences ?? 0,
+            undatable: importSummary.undatableAttachmentReferences ?? 0, excluded: importSummary.excludedAttachmentReferences ?? 0, ambiguous: importSummary.ambiguousAttachmentReferences ?? 0, omitted: importSummary.omittedMediaMessages ?? 0 })}</Text>
+          <Text>{t('picker.unmatchedSources', { unmatched: importSummary.unmatchedMedia, filename: importSummary.filenameDates ?? 0,
+            archive: importSummary.archiveDates ?? 0, undated: importSummary.undatedFiles ?? 0 })}</Text>
+          {mediaFiles[0]?.timeZone ? <Text>{t(mediaFiles[0].timeZoneAssumed ? 'evidence.assumedZone' : 'evidence.confirmedZone', { zone: mediaFiles[0].timeZone })}</Text> : null}
+          {importSummary.skippedZipEntries ? <>
+            <Text>{t('picker.skippedEntries', { count: importSummary.skippedZipEntries })}</Text>
+            <Text>{t('picker.skippedSample', { shown: importSummary.skippedEntries?.length ?? 0, total: importSummary.skippedZipEntries })}</Text>
+          </> : null}
+        </View> : null}
         renderItem={({ item }) => <View style={styles.skipped}><Text>{item.sourcePath}</Text><Text>{t(`picker.skippedReasons.${item.reason}`)}</Text></View>} />
     </PremiumBottomSheet>
     <MediaViewer items={visibleItems} currentId={active ? currentId : null} selectedIds={selectedIds} onPage={page} onDismiss={dismissViewer} onToggle={toggle} video={video} audio={audio} />
@@ -170,5 +194,6 @@ export function FileSelectionScreen() {
 const styles = StyleSheet.create({
   tabs: { flexGrow: 0, marginVertical: 8 }, tabContent: { gap: 8 }, tab: { borderRadius: 999 }, search: { borderRadius: 999, marginBottom: 4 }, list: { flex: 1 }, senderChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   inlineAudio: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  summary: { gap: 10, paddingBottom: 12 },
   skipped: { minHeight: 64, paddingVertical: 8 },
 });

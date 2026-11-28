@@ -5,9 +5,9 @@
     {
       "path": "name.pdf",
       "expected": {
-        "sender": "Dana: Team",
-        "dateSource": "chat",
-        "date": "2024-01-15T10:30:00.000Z"
+        "sender": "unknown",
+        "dateSource": "none",
+        "date": null
       }
     },
     {
@@ -15,8 +15,7 @@
       "expected": {
         "sender": "Eli",
         "dateSource": "chat",
-        "date": "2024-01-15T10:30:00.000Z",
-        "saveDate": "2024-01-15T10:30:01.000Z"
+        "date": "2024-01-15T10:30:00.000Z"
       }
     },
     {

@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import React from 'react';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,7 +53,7 @@ afterAll(() => { if (previous === undefined) delete env.IS_REACT_ACT_ENVIRONMENT
 beforeEach(() => { state.language = 'en'; state.listeners.length = 0; state.openGallery.mockReset().mockResolvedValue('opened'); state.openFile.mockReset().mockResolvedValue('opened'); state.discard.mockReset().mockResolvedValue(undefined); usePipelineStore.getState().reset(); });
 afterEach(async () => { await act(async () => renderers.splice(0).forEach((renderer) => renderer.unmount())); vi.restoreAllMocks(); });
 const row = (id: string, patch: Partial<SaveFileResult> = {}): SaveFileResult => ({ filename: `${id}.jpg`, entryId: id, ok: true, outcome: 'saved', mediaType: 'photo', insertedUri: `content://media/external/images/${id}`,
-  dateCorrectionVerified: true, galleryMaySortByImportTime: false, dateVerification: 'verified', targetTimestampMillis: Date.parse('2019-02-26T10:00:00Z'), ...patch });
+  ...verifiedMessageEvidence(), dateCorrectionVerified: true, galleryMaySortByImportTime: false, ...patch });
 const completion = (results: SaveFileResult[]): CompletionSummary => ({ saved: results.filter((value) => value.ok && value.outcome === 'saved').length, failed: results.filter((value) => value.outcome === 'failed').length,
   cancelled: results.filter((value) => value.outcome === 'cancelled').length, skipped: results.filter((value) => value.outcome === 'skipped').length,
   dateCorrected: results.filter((value) => value.ok && value.dateCorrectionVerified).length, dateCorrectionFailed: 0, mayShowImportTime: 0, cacheCleared: false, results, outputDirectory: '/Pictures/chatStamp/Synthetic' });
@@ -88,10 +89,11 @@ describe('actual result row save/date facts', () => {
     }
   });
 
-  it('uses the app language for the actual row date instead of the host locale', async () => {
+  it('renders the row in the app language and the recorded source time zone', async () => {
     state.language = 'he'; const value = row('one');
     const renderer = await mount(React.createElement(ResultRow, { result: value }));
-    expect(text(renderer)).toContain(new Intl.DateTimeFormat('he', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value.targetTimestampMillis!)));
+    const sourceClock = new Intl.DateTimeFormat('he', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' });
+    expect(text(renderer)).toContain(sourceClock.format(new Date('2019-02-26T10:00:00Z')));
   });
 
   it('does not describe a skipped existing row as a newly saved file', async () => {
@@ -185,5 +187,31 @@ describe('Done summary banner reports success only without failures, cancellatio
     ['cancelled', { ok: false, outcome: 'cancelled', dateCorrectionVerified: false }],
   ] as const)('shows the neutral alert when a file %s', async (_label, patch) => {
     expect(await banner([row('a'), row('b', patch)])).toEqual({ name: 'alert-circle-outline', color: 'role:onSurfaceVariant' });
+  });
+});
+
+describe('per-file date evidence', () => {
+  it('shows the transcript entry, original clock, source precision and the independently read fields', async () => {
+    const date = '2025-01-15T10:00:00.000Z';
+    const savedTime = Date.parse(date) + 3000;
+    const result = row('proof', { whatsAppDateIso: date, sourceDateIso: date, sourceDateKind: 'chat', timestampSource: 'chat',
+      messageIndex: 2, sourceClockText: '15/01/2025 12:00', senderName: 'Noa', sourceTranscriptPath: 'chat.txt',
+      datePrecision: 'minute', timeZone: 'Asia/Jerusalem', timeZoneAssumed: false, targetTimestampMillis: savedTime,
+      mediaStoreDateTaken: savedTime, embeddedTimestampMillis: savedTime, observedModifiedMillis: null });
+    const renderer = await mount(React.createElement(ResultRow, { result }));
+    const visible = text(renderer);
+    for (const entry of ['chat.txt', '15/01/2025 12:00', 'Noa', 'evidence.entry|{"number":3}', 'evidence.units.minute',
+      'evidence.confirmedZone', 'evidence.ordering', '2025-01-15T10:00:03.000Z', 'evidence.modified|{"date":"evidence.unavailable"}']) {
+      expect(visible).toContain(entry);
+    }
+  });
+
+  it('reports a filename-only item in the default exceptions even with successful index and metadata readback', async () => {
+    usePipelineStore.setState({ completion: completion([row('fallback', { timestampSource: 'filename', sourceDateKind: 'filename',
+      datePrecision: 'day', dateCorrectionVerified: false })]) });
+    const renderer = await mount(React.createElement(DoneScreen));
+    expect(text(renderer)).toContain('results.issues');
+    expect(text(renderer)).toContain('fallback.jpg');
+    expect(text(renderer)).toContain('results.dateNotVerified');
   });
 });

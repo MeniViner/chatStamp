@@ -12,6 +12,7 @@ import { createOperationId, isTerminalProgress } from '../lib/operationProgress'
 import { displayOutputChatName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
 import type { AppSettings, CompletionSummary } from '../types/media';
 import i18n from '../i18n';
+import type { TranscriptChoice } from '../lib/transcriptDetection';
 import { logger } from '../lib/logger';
 import { getSelectedSaveCandidates } from '../store/selectionLogic';
 
@@ -106,7 +107,7 @@ export async function chooseZip(): Promise<void> {
   } catch (error) { usePipelineStore.getState().setError(error); }
 }
 
-export async function beginImport(uri: string, name: string): Promise<void> {
+export async function beginImport(uri: string, name: string, transcriptChoice?: TranscriptChoice): Promise<void> {
   if (restartingApp || saveTask || usePipelineStore.getState().stage === 'saving') return;
   const started = await transitionImport(async () => {
     try {
@@ -123,7 +124,8 @@ export async function beginImport(uri: string, name: string): Promise<void> {
         let cleaningStaleResult = false;
         let staleWorkingDirectory: string | undefined;
         try {
-          const result = await importWhatsAppZip({ zipUri: uri, zipName: name, operationId: id,
+          const result = await importWhatsAppZip({ zipUri: uri, zipName: name, operationId: id, transcriptChoice,
+            timeZone: useSettingsStore.getState().settings.sourceTimeZone,
             onProgress: (event) => { if (importId === id) usePipelineStore.getState().setProgress(event); } });
           if (importId === id) usePipelineStore.getState().setImportResult(result);
           else {
@@ -282,11 +284,28 @@ async function finishSave(completion: CompletionSummary, context: {
   }));
   if (folder) await settings.updateSettings({ lastOutputFolder: folder });
   if (completion.cacheCleared && context.workingDirectory) {
-    await getChatStampNativeModule().releaseImportAsync(
-      state.importOperationId ?? context.operationId, context.workingDirectory, context.sourceUri ?? '');
+    try {
+      await getChatStampNativeModule().releaseImportAsync(
+        state.importOperationId ?? context.operationId, context.workingDirectory, context.sourceUri ?? '');
+    } catch {
+      completion = { ...completion, cacheCleared: false };
+    }
   }
   usePipelineStore.getState().setCompletion(completion);
   await getChatStampNativeModule().acknowledgeOperationAsync(context.operationId);
+}
+
+export function retryCompletedCleanup(): Promise<void> {
+  return transitionImport(async () => {
+    const state = usePipelineStore.getState();
+    const completed = state.completion;
+    if (state.stage !== 'results' || !completed || completed.cacheCleared || completed.failed || completed.cancelled) return;
+    if (!state.workingDirectory) throw new PipelineError('IO_ERROR');
+    await getChatStampNativeModule().releaseImportAsync(state.importOperationId ?? '', state.workingDirectory, state.zipUri ?? '');
+    if (usePipelineStore.getState().completion === completed && usePipelineStore.getState().stage === 'results') {
+      state.setCompletion({ ...completed, cacheCleared: true });
+    }
+  });
 }
 
 async function restoreSave(): Promise<void> {

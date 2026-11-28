@@ -9,14 +9,15 @@ import { ShareOutputSheet } from '../components/ShareOutputSheet';
 import { ExpandableTechnicalDetails, FilePathText, InfoBanner, ListGroup, ListItem, MediaThumbnail, NavigationItem, PrimaryButton, SectionHeader, StatusBadge, surfaceRoles, textStyles } from '../components/AppUi';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { chooseZip, discardImport, startSaving } from '../services/operationCoordinator';
+import { chooseZip, discardImport, retryCompletedCleanup, startSaving } from '../services/operationCoordinator';
 import { openFolderBestEffort, openGalleryBestEffort, openSavedFileBestEffort, shouldShowOpenGallery } from '../native/androidIntents';
 import { useAppTheme } from '../theme/useAppTheme';
 import { FooterActions, WizardScreen } from './WizardScreen';
 import type { SaveFileResult } from '../types/media';
 import { completionPresentation, getResultRowKey, getResultStatusKey, isMessageDateVerified } from './resultsLogic';
 import { errorMessageKey, pipelineErrorCode } from '../lib/pipelineErrors';
-import { formatAppDate } from '../lib/localeDateFormat';
+import { formatSourceDate } from '../lib/dateEvidence';
+import { DateEvidence } from '../components/DateEvidence';
 import { radius, spacing } from '../theme/designTokens';
 import { getSelectedSaveCandidates } from '../store/selectionLogic';
 
@@ -35,7 +36,7 @@ export function DoneScreen() {
   const [message, setMessage] = React.useState<string>();
   const results = React.useMemo(() => completion?.results ?? [], [completion?.results]);
   const facts = React.useMemo(() => completionPresentation(completion), [completion]);
-  const issues = React.useMemo(() => results.filter((row) => !row.ok || row.galleryMaySortByImportTime || row.dateVerification === 'unverified'), [results]);
+  const issues = React.useMemo(() => results.filter((row) => !row.ok || row.galleryMaySortByImportTime || (row.outcome !== 'skipped' && !isMessageDateVerified(row))), [results]);
   const firstSaved = results.find((row) => row.ok);
   const gallery = shouldShowOpenGallery(results);
   const remainingIds = React.useMemo(() => [...new Set(results.filter((row) => !row.ok && row.entryId).map((row) => row.entryId!))], [results]);
@@ -70,6 +71,9 @@ export function DoneScreen() {
       {folder ? <Text variant="bodySmall" style={[textStyles.start, { color: success ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }]}>
         {t('results.outputFolder')}: {folder.replace(/\\/g, '/').split('/').filter(Boolean).pop()}</Text> : null}
     </InfoBanner>
+    {completion && !completion.cacheCleared && !facts.failedCount && !facts.cancelledCount ? <NavigationItem
+      icon="broom" title={t('results.retryCleanup')} description={t('results.cleanupIncomplete')}
+      onPress={() => { void retryCompletedCleanup().catch(() => setMessage(t('results.cleanupFailed'))); }} /> : null}
     <ListGroup>
       {firstSaved ? <NavigationItem icon="share-variant-outline" title={t('results.shareOutputFiles')} onPress={() => setShareOpen(true)} /> : null}
       {firstSaved && folder ? <NavigationItem icon="folder-open-outline" title={t('results.openFolder')} onPress={() => { void openFolder(); }} /> : null}
@@ -118,8 +122,10 @@ export const ResultRow = React.memo(function ResultRow({ result, developerMode =
   const theme = useAppTheme();
   const uri = result.insertedUri ?? result.scannedUri;
   const verified = isMessageDateVerified(result);
-  const approximate = result.dateAmbiguous || result.timestampSource === 'filename' || result.timestampSource === 'zip-entry';
-  const date = formatAppDate(result.targetTimestampMillis ?? result.whatsAppDateIso ?? result.originalTimestampMillis, i18n.resolvedLanguage ?? 'en');
+  const approximate = result.timeZoneAssumed || result.dateAmbiguous || result.timestampSource === 'filename' || result.timestampSource === 'zip-entry';
+  const date = formatSourceDate(result.timestampSource === 'capture' ? result.targetTimestampMillis :
+    result.sourceDateIso ?? result.whatsAppDateIso ?? result.targetTimestampMillis ?? result.originalTimestampMillis,
+    result.timestampSource === 'capture' ? 'second' : result.datePrecision, i18n.resolvedLanguage ?? 'en', result.timeZone);
   const outer = radius.card, inner = radius.segment;
   return <View style={[styles.row, {
     backgroundColor: surfaceRoles(theme).group,
@@ -142,7 +148,8 @@ export const ResultRow = React.memo(function ResultRow({ result, developerMode =
     {!result.ok && result.outcome !== 'cancelled' ? <Text style={[textStyles.start, { color: theme.colors.error }]}>{t(errorMessageKey(pipelineErrorCode({ code: result.failureCode })))}</Text> : null}
     <Text variant="bodySmall" style={[textStyles.start, { color: theme.colors.onSurfaceVariant }]}>{t(result.outcome === 'skipped' ? 'results.fileAlreadySaved' : result.ok ? 'results.fileSaved' : result.outcome === 'cancelled' ? 'results.fileCancelled' : 'results.fileNotSaved')}</Text>
     {result.replacementWarning ? <Text style={textStyles.start}>{t('results.previousFileKept')}</Text> : null}
-    <ExpandableTechnicalDetails collapsedTitle={t('common.showTechnicalDetails')} expandedTitle={t('common.hideTechnicalDetails')}>
+    <ExpandableTechnicalDetails collapsedTitle={t('evidence.why')} expandedTitle={t('common.hideTechnicalDetails')}>
+      <DateEvidence result={result} />
       <FilePathText value={result.outputPath ?? result.insertedUri ?? t('common.none')} maxLines={4} />
       {developerMode && result.failureReason ? <Text>{result.failureReason}</Text> : null}
     </ExpandableTechnicalDetails>

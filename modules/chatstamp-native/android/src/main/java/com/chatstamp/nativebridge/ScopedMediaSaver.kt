@@ -98,7 +98,7 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     val completedUri = completed?.optString("insertedUri")?.takeIf(String::isNotBlank)?.let(Uri::parse)
     val previousCopy = completedUri?.let(folder::read)?.takeUnless { it.pending || it.isDirectory }
     if (options.duplicateHandling == "skip-existing" && previousCopy != null && canRead(previousCopy.uri)) {
-      return echoDateContext(JSONObject(completed.toString()), item).put("outcome", "skipped").put("ok", true)
+      return JSONObject(completed.toString()).put("outcome", "skipped").put("ok", true)
         .put("failureReason", "already-saved")
     }
 
@@ -121,6 +121,7 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     var completedResult: JSONObject? = null
     try {
       val writing = JSONObject().put("name", name).put("folder", folder.label).put("mimeType", item.mimeType)
+        .put("dateContext", echoDateContext(JSONObject(), item))
       records.updateWriting(key, writing)
       val created = folder.create(name, item.mimeType)
       uri = created
@@ -186,8 +187,12 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     if (row != null && !row.pending && size >= 0 && (row.size == size || row.size < 0) && canRead(row.uri)) {
       val target = writing.optionalMillis("targetTimestampMillis")
       val choice = MediaTimestamps.DateChoice(target, writing.optString("timestampSource", "none"))
-      val zone = runCatching { ZoneId.of(item.timeZone ?: ZoneId.systemDefault().id) }.getOrDefault(ZoneId.systemDefault())
+      val context = writing.optJSONObject("dateContext") ?: JSONObject()
+      val zone = runCatching { ZoneId.of(context.optString("timeZone", ZoneId.systemDefault().id)) }.getOrDefault(ZoneId.systemDefault())
       val restored = inspect(item, folder, row.uri, size, choice, zone).put("reconciled", true)
+      // The completed output was written by the interrupted request. A new import can select a different zone or transcript.
+      for (field in echoDateContext(JSONObject(), item).keys()) restored.remove(field)
+      for (field in context.keys()) restored.put(field, context.get(field))
       records.complete(key, restored)
       folder.remember(row)
       return restored
@@ -404,6 +409,16 @@ private fun baseResult(item: ScopedSaveItem, outcome: String) = JSONObject()
 
 internal fun echoDateContext(result: JSONObject, item: ScopedSaveItem): JSONObject = result
   .put("whatsAppDateIso", item.whatsAppDateIso ?: JSONObject.NULL)
+  .put("sourceDateKind", item.dateSource)
+  .put("sourceDateIso", item.sourceDateIso)
+  .put("sourceClockText", item.sourceClockText)
+  .put("sourceTranscriptPath", item.sourceTranscriptPath)
+  .put("sourceIsTranscript", item.sourceIsTranscript)
+  .put("timeZone", item.timeZone)
+  .put("timeZoneAssumed", item.timeZoneAssumed)
+  .put("datePrecision", item.datePrecision)
+  .put("messageIndex", item.messageIndex)
+  .put("senderName", item.senderName)
   .put("dateAmbiguous", item.dateAmbiguous)
   .put("originalTimestampMillis", item.timestampMillis?.takeIf(Double::isFinite) ?: JSONObject.NULL)
 
@@ -446,7 +461,14 @@ data class ScopedSaveItem(
   @Field val relativeFolder: String? = null,
   @Field val whatsAppDateIso: String? = null,
   @Field val dateAmbiguous: Boolean = false,
-  @Field val senderName: String? = null
+  @Field val senderName: String? = null,
+  @Field val sourceDateIso: String? = null,
+  @Field val sourceIsTranscript: Boolean = false,
+  @Field val timeZoneAssumed: Boolean? = null,
+  @Field val datePrecision: String? = null,
+  @Field val messageIndex: Int? = null,
+  @Field val sourceClockText: String? = null,
+  @Field val sourceTranscriptPath: String? = null
 ) : Record
 
 data class ScopedSaveOptions(

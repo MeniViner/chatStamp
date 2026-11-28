@@ -145,6 +145,10 @@ class SaveFolderProfileTest {
   @Test fun interruptionAfterPublishReconcilesTheSameUriAndSubsequentRetrySkipsIt() = runBlocking {
     val source = File(job, "published.txt").apply { writeText("Already published") }
     val item = ScopedSaveItem("published", Uri.fromFile(source).toString(), source.name, "document", "text/plain")
+    val original = item.copy(timeZone = "Asia/Jerusalem", senderName = "Original", messageIndex = 2,
+      sourceTranscriptPath = "original.txt", dateSource = "chat")
+    val changed = item.copy(timeZone = "America/New_York", senderName = "Other", messageIndex = 8,
+      sourceTranscriptPath = "other.txt", dateSource = "chat")
     val options = options()
     val path = "Documents/chatStamp/$chat/"
     val folder = MediaStoreFolder(context, MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), path)
@@ -152,17 +156,24 @@ class SaveFolderProfileTest {
     context.contentResolver.openOutputStream(published)!!.use { it.write(source.readBytes()) }
     val entryKey = identity(item.entryId, folder.label)
     openRecords(options).updateWriting(entryKey, JSONObject().put("name", source.name)
+      .put("dateContext", echoDateContext(JSONObject(), original))
       .put("uri", published.toString()).put("expectedSize", source.length()).put("timestampSource", "none"))
     folder.publish(published)
 
-    val recovered = save(listOf(item), options).single()
+    val recovered = save(listOf(changed), options).single()
     assertEquals(true, recovered["reconciled"])
     assertEquals("saved", recovered["outcome"])
     assertEquals(published.toString(), recovered["insertedUri"])
     assertNull(openRecords(options).writing(entryKey))
-    val retried = save(listOf(item), options).single()
+    val retried = save(listOf(changed), options).single()
     assertEquals("skipped", retried["outcome"])
     assertEquals(published.toString(), retried["insertedUri"])
+    for (row in listOf(recovered, retried)) {
+      assertEquals("Asia/Jerusalem", row["timeZone"])
+      assertEquals("Original", row["senderName"])
+      assertEquals("original.txt", row["sourceTranscriptPath"])
+      assertEquals(2, (row["messageIndex"] as Number).toInt())
+    }
     assertMediaStoreRows(path, setOf(source.name))
     context.contentResolver.openInputStream(published)!!.use { assertArrayEquals(source.readBytes(), it.readBytes()) }
   }
@@ -206,11 +217,21 @@ class SaveFolderProfileTest {
   }
 
   @Test fun serviceInputRoundTripsNewLabelsAndAcceptsOldRelativeFolders() {
-    val item = ScopedSaveItem("entry", "file:///cache/item", "item.txt", "document", "text/plain", senderName = "Dana")
+    val item = ScopedSaveItem("entry", "file:///cache/item", "item.txt", "document", "text/plain", senderName = "Dana",
+      timeZone = "Asia/Jerusalem", timeZoneAssumed = true, datePrecision = "minute", messageIndex = 9,
+      sourceDateIso = "2025-01-15T10:00:00.000Z", sourceClockText = "15/01/2025 12:00", sourceTranscriptPath = "chat/source.txt")
     val options = options().copy(folderLabels = hebrew, chatFolderName = "$chat עברית")
     val json = SaveForegroundService.encodeInput(listOf(item), options)
     val decoded = SaveForegroundService.decodeInput(json)
-    assertEquals("Dana", decoded.first.single().senderName)
+    assertEquals(item, decoded.first.single())
+    val evidence = echoDateContext(JSONObject(), decoded.first.single())
+    assertEquals("15/01/2025 12:00", evidence.getString("sourceClockText"))
+    assertEquals("chat/source.txt", evidence.getString("sourceTranscriptPath"))
+    assertEquals("minute", evidence.getString("datePrecision"))
+    assertEquals(9, evidence.getInt("messageIndex"))
+    assertTrue(evidence.getBoolean("timeZoneAssumed"))
+    assertEquals("Asia/Jerusalem", evidence.getString("timeZone"))
+    assertEquals("Dana", evidence.getString("senderName"))
     assertEquals(hebrew, decoded.second.folderLabels)
     assertEquals(options.chatFolderName, decoded.second.chatFolderName)
     json.getJSONArray("items").getJSONObject(0).apply { remove("senderName"); put("relativeFolder", "Dana/Documents") }
