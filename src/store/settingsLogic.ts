@@ -1,4 +1,5 @@
 import type { AppSettings, OutputOrganizationMode, OutputOrganizationSettings } from '../types/media';
+import { canonicalSourceTimeZone } from '../lib/dateEvidence';
 import { DEFAULT_GALLERY_ROOT, defaultOutputOrganization } from '../lib/outputOrganization';
 
 export const defaultSettings: AppSettings = {
@@ -24,6 +25,7 @@ export function mergeSettings(value: Partial<AppSettings> | null | undefined): A
   return {
     ...defaultSettings,
     ...value,
+    sourceTimeZone: canonicalSourceTimeZone(value?.sourceTimeZone),
     alwaysUseMessageDate: typeof value?.alwaysUseMessageDate === 'boolean' ? value.alwaysUseMessageDate : true,
     outputOrganization,
     saveDestinationMode: value?.saveDestinationMode ?? (value?.useDefaultFolder === false ? 'custom-folder' : defaultSettings.saveDestinationMode)

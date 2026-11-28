@@ -1,5 +1,7 @@
+import type { TranscriptOption } from './transcriptDetection';
+
 const pipelineErrorCodes = [
-  'NO_TRANSCRIPT', 'ZIP_INVALID', 'SHARE_INVALID', 'NO_SPACE', 'ARCHIVE_LIMIT', 'CANCELLED', 'PERMISSION_LOST', 'IO_ERROR'
+  'NO_TRANSCRIPT', 'CHOOSE_TRANSCRIPT', 'ZIP_INVALID', 'SHARE_INVALID', 'NO_SPACE', 'ARCHIVE_LIMIT', 'CANCELLED', 'PERMISSION_LOST', 'IO_ERROR'
 ] as const;
 
 export type PipelineErrorCode = typeof pipelineErrorCodes[number];
@@ -8,6 +10,12 @@ export class PipelineError extends Error {
   constructor(readonly code: PipelineErrorCode, message?: string, readonly missingBytes?: number) {
     super(message ?? code);
     this.name = 'PipelineError';
+  }
+}
+
+export class TranscriptChoiceRequired extends PipelineError {
+  constructor(readonly fingerprint: string, readonly choices: readonly TranscriptOption[]) {
+    super('CHOOSE_TRANSCRIPT');
   }
 }
 
@@ -31,5 +39,5 @@ export function errorMessageKey(code: PipelineErrorCode): string {
 }
 
 export function isRetryAllowed(code: PipelineErrorCode, sourceReadable: boolean): boolean {
-  return sourceReadable && code !== 'CANCELLED' && code !== 'SHARE_INVALID';
+  return sourceReadable && code !== 'CANCELLED' && code !== 'SHARE_INVALID' && code !== 'CHOOSE_TRANSCRIPT';
 }

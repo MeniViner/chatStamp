@@ -1,74 +1,42 @@
-import { isWhatsAppMessageLine } from './chatParser';
+import { attachedFileName, indexColonFilenames, parseWhatsAppLineHeader, splitMessageHeader } from './chatParser';
+import { normalizeArchivePath, normalizeFilename } from './filename';
+import { normalizeChatText } from './whatsappDate';
 
-export type TranscriptCandidateInput = {
-  filename: string;
-  sample: string;
+export type TranscriptOption = {
+  index: number;
+  sourcePath: string;
+  sampledMessages: number;
+  sampledMatchingReferences: number;
 };
 
-export type TranscriptCandidateScore = TranscriptCandidateInput & {
-  score: number;
-  messageLineCount: number;
-  reason: string;
-};
+export type TranscriptChoice = { index: number; archiveFingerprint: string };
 
-const EXACT_CHAT_FILENAME = '_chat.txt';
-
-const OBVIOUS_NON_CHAT_PATTERNS = [
-  /readme/i,
-  /license/i,
-  /terms/i,
-  /privacy/i,
-  /metadata/i,
-  /manifest/i
-];
-
-export function chooseBestTranscriptCandidate(
-  candidates: TranscriptCandidateInput[]
-): TranscriptCandidateScore | null {
-  const scored = scoreTranscriptCandidates(candidates);
-  const exact = scored.find((candidate) => isExactChatFilename(candidate.filename) && candidate.messageLineCount > 0);
-  if (exact) return exact;
-
-  const viable = scored.filter((candidate) => candidate.messageLineCount > 0);
-  viable.sort((left, right) => right.score - left.score);
-  return viable[0] ?? null;
-}
-
-export function scoreTranscriptCandidates(candidates: TranscriptCandidateInput[]): TranscriptCandidateScore[] {
-  return candidates.map((candidate) => {
-    const filename = normalizeZipTextFilename(candidate.filename);
-    const messageLineCount = countWhatsAppMessageLines(candidate.sample);
-    const exactNameBonus = isExactChatFilename(filename) ? 100 : 0;
-    const whatsappNameBonus = /whatsapp/i.test(filename) || filename.includes('WhatsApp') ? 15 : 0;
-    const chatNameBonus = /\bchat\b/i.test(filename) || filename.includes('צ׳אט') || filename.includes("צ'אט") ? 8 : 0;
-    const nonChatPenalty = OBVIOUS_NON_CHAT_PATTERNS.some((pattern) => pattern.test(filename)) ? 25 : 0;
-    const score = messageLineCount * 20 + exactNameBonus + whatsappNameBonus + chatNameBonus - nonChatPenalty;
-
-    return {
-      filename: candidate.filename,
-      sample: candidate.sample,
-      score,
-      messageLineCount,
-      reason: messageLineCount > 0 ? 'contains WhatsApp-style message lines' : 'no WhatsApp-style message lines found'
-    };
+/** Present evidence from the bounded samples. A filename cannot break a tie between conversations. */
+export function listTranscriptOptions(
+  candidates: readonly { sourcePath: string; sample: string }[],
+  media: readonly { filename: string; sourcePath: string }[]
+): TranscriptOption[] {
+  const paths = new Set(media.map((entry) => normalizeArchivePath(entry.sourcePath)));
+  const names = new Set(media.map((entry) => normalizeFilename(entry.filename)));
+  const options: TranscriptOption[] = [];
+  const colonFiles = indexColonFilenames(media);
+  candidates.forEach((candidate, index) => {
+    let sampledMessages = 0, sampledMatchingReferences = 0;
+    let insideMessage = false;
+    for (const line of candidate.sample.split(/\r\n?|\n/)) {
+      const header = parseWhatsAppLineHeader(line);
+      const message = header && splitMessageHeader(header.body, line, colonFiles);
+      if (header) {
+        if (message) sampledMessages++;
+        insideMessage = Boolean(message && !message.ambiguousHeader);
+      }
+      if (!insideMessage) continue;
+      const name = attachedFileName(message?.body ?? normalizeChatText(line).trim());
+      if (!name) continue;
+      const path = normalizeArchivePath(name);
+      if (path.includes('/') ? paths.has(path) : names.has(path)) sampledMatchingReferences++;
+    }
+    if (sampledMessages > 0) options.push({ index, sourcePath: candidate.sourcePath, sampledMessages, sampledMatchingReferences });
   });
-}
-
-function countWhatsAppMessageLines(sample: string): number {
-  return sample
-    .split(/\r\n?|\n/)
-    .filter(isWhatsAppMessageLine).length;
-}
-
-function normalizeZipTextFilename(filename: string): string {
-  const basename = filename.replace(/\\/g, '/').split('/').pop() ?? filename;
-  try {
-    return decodeURIComponent(basename);
-  } catch {
-    return basename;
-  }
-}
-
-function isExactChatFilename(filename: string): boolean {
-  return normalizeZipTextFilename(filename).toLowerCase() === EXACT_CHAT_FILENAME;
+  return options;
 }

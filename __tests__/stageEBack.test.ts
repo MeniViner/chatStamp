@@ -1,6 +1,8 @@
 import React from 'react';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TranscriptChoiceRequired } from '../src/lib/pipelineErrors';
+import { beginImport } from '../src/services/operationCoordinator';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
 import { HistoryScreen } from '../src/screens/HistoryScreen';
 import { ErrorScreen } from '../src/screens/ErrorScreen';
@@ -17,7 +19,7 @@ vi.mock('react-native', () => ({ View: 'View', ScrollView: 'ScrollView', FlatLis
 }));
 vi.mock('expo-application', () => ({ nativeApplicationVersion: '0.2.0', nativeBuildVersion: '4' }));
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: 'Menu', ProgressBar: 'ProgressBar', ActivityIndicator: 'ActivityIndicator' }));
+vi.mock('react-native-paper', () => ({ List: { Item: 'List.Item' }, TextInput: 'TextInput', Button: 'Button', Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: 'Menu', ProgressBar: 'ProgressBar', ActivityIndicator: 'ActivityIndicator' }));
 vi.mock('../src/components/BottomSheet', () => ({ BottomSheet: 'BottomSheet', PremiumBottomSheet: 'PremiumBottomSheet' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
 vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
@@ -151,5 +153,27 @@ describe('actual secondary-screen Back handlers', () => {
     expect(usePipelineStore.getState()).toMatchObject({ stage: 'error', workingDirectory: 'file:///cache/chatstamp/retained/' });
     expect(renderer.root.findAllByType(host('Text')).some((node) => node.props.children === 'error.recoveryFailed')).toBe(true);
     await back(); expect(usePipelineStore.getState().stage).toBe('welcome');
+  });
+});
+
+describe('transcript choice from a readable archive', () => {
+  it.each([true, false])('gates selection on the original source grant: readable=%s', async (readable) => {
+    const options = ['_chat.txt', 'chats/second.txt'].map((sourcePath, index) => ({
+      index, sourcePath, sampledMessages: 2, sampledMatchingReferences: index
+    }));
+    const fingerprint = 'a'.repeat(64), source = 'content://synthetic/choice.zip';
+    vi.mocked(beginImport).mockClear();
+    state.read.mockResolvedValue(readable);
+    usePipelineStore.setState({ stage: 'error', zipUri: source, zipName: 'choice.zip',
+      error: new TranscriptChoiceRequired(fingerprint, options) });
+    const renderer = await mount(ErrorScreen);
+    const list = renderer.root.findByType(host('FlatList'));
+    expect(list.props.data).toEqual(options);
+    const item = list.props.renderItem({ item: options[1] });
+    expect(item.props.title).toBe('chats/second.txt');
+    expect(item.props.disabled).toBe(!readable);
+    await act(async () => item.props.onPress());
+    if (readable) expect(beginImport).toHaveBeenCalledExactlyOnceWith(source, 'choice.zip', { index: 1, archiveFingerprint: fingerprint });
+    else expect(beginImport).not.toHaveBeenCalled();
   });
 });

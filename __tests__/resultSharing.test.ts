@@ -11,7 +11,7 @@ import { usePipelineStore } from '../src/store/pipelineStore';
 import { defaultSettings } from '../src/store/settingsLogic';
 import type { ExportHistoryItem, MediaType, SaveFileResult } from '../src/types/media';
 
-const control = vi.hoisted(() => ({ share: vi.fn(), items: [] as ExportHistoryItem[], details: vi.fn() }));
+const control = vi.hoisted(() => ({ share: vi.fn(), items: [] as ExportHistoryItem[], details: vi.fn(), deleteCreated: vi.fn(), folder: vi.fn() }));
 const translation = createInstance();
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translation.t.bind(translation), i18n: translation }) }));
 vi.mock('react-native', async () => {
@@ -25,7 +25,7 @@ vi.mock('react-native', async () => {
 });
 vi.mock('react-native-paper', async () => {
   const { createElement } = await import('react');
-  return { Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: Object.assign(
+  return { Button: 'Button', Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: Object.assign(
     ({ children, anchor }: { children?: React.ReactNode; anchor?: React.ReactNode }) => createElement('Menu', {}, anchor, children), { Item: 'MenuItem' }
   ) };
 });
@@ -49,10 +49,10 @@ vi.mock('../src/screens/WizardScreen', async () => {
   return { FooterActions: 'FooterActions', WizardScreen: ({ children, footer }: { children?: React.ReactNode; footer?: React.ReactNode }) => createElement('WizardScreen', {}, children, footer) };
 });
 vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (state: { settings: typeof defaultSettings }) => unknown) => select({ settings: defaultSettings }) }));
-vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (select: (state: unknown) => unknown) => select({ items: control.items, loadHistoryDetails: control.details, deleteHistoryItem: vi.fn() }) }));
+vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (select: (state: unknown) => unknown) => select({ items: control.items, loadHistoryDetails: control.details, deleteCreatedOutputs: control.deleteCreated, deleteHistoryItem: vi.fn() }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ chooseZip: vi.fn(), discardImport: vi.fn(), startSaving: vi.fn() }));
 vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({ shareOutputFilesAsync: control.share, deleteOutputFilesAsync: vi.fn() }) }));
-vi.mock('../src/native/androidIntents', () => ({ openFolderBestEffort: vi.fn(), openGalleryBestEffort: vi.fn(), openSavedFileBestEffort: vi.fn(), shouldShowOpenGallery: () => true }));
+vi.mock('../src/native/androidIntents', () => ({ openFolderBestEffort: control.folder, openGalleryBestEffort: vi.fn(), openSavedFileBestEffort: vi.fn(), shouldShowOpenGallery: () => true }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ colors: new Proxy<Record<string, string>>({}, { get: () => '#123456' }) }) }));
 vi.mock('../src/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -69,6 +69,8 @@ afterAll(() => { if (previousAct === undefined) delete environment.IS_REACT_ACT_
 beforeEach(async () => {
   usePipelineStore.getState().reset();
   control.items = [];
+  control.deleteCreated.mockReset();
+  control.folder.mockReset();
   control.details.mockReset().mockResolvedValue(undefined);
   control.share.mockReset().mockResolvedValue({ opened: true });
   await translation.changeLanguage('en');
@@ -222,4 +224,56 @@ it('prevents duplicate chooser requests and batch changes while a real share cal
   expect(control.share).toHaveBeenCalledOnce();
   expectRange(renderer, 1, 100, 101);
   expect(action(renderer, 'results.shareNextBatch').props.disabled).toBe(false);
+});
+
+
+async function renderHistory(item: ExportHistoryItem) {
+  control.items = [item];
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(React.createElement(HistoryScreen));
+    renderers.push(renderer);
+  });
+  return renderer.root;
+}
+
+describe('history actions use the current record', () => {
+  it('shows a partial deletion result and keeps the failed record available', async () => {
+    const root = await renderHistory(history(rows(2)));
+    await press(root.findByProps({ accessibilityLabel: translation.t('history.actions') }));
+    const action = root.findAllByType(host('Button')).find(node => node.props.children === translation.t('history.deleteFiles'))!;
+    expect(action.props.disabled).toBe(false);
+    await press(action);
+    const dialog = root.findAllByType(host('ConfirmDialog')).find(node => node.props.visible)!;
+    expect(dialog.props.body).toBe(translation.t('history.deleteFilesBody', { count: 2 }));
+    control.deleteCreated.mockResolvedValue({ deleted: 1, failed: 1 });
+    await act(async () => { dialog.props.onConfirm(); dialog.props.onConfirm(); await flush(); });
+    expect(control.deleteCreated).toHaveBeenCalledTimes(1);
+    expect(root.findByType(host('Snackbar')).props.children).toBe(translation.t('history.deletionPartial', { deleted: 1, failed: 1 }));
+  });
+
+  it('disables deleting outputs in an all-skipped export', async () => {
+    const item = history(rows(2).map(row => ({ ...row, outcome: 'skipped' })));
+    item.counts.totalSaved = 0; item.counts.photos = 0;
+    const root = await renderHistory(item);
+    await press(root.findByProps({ accessibilityLabel: translation.t('history.actions') }));
+    expect(root.findAllByType(host('Button')).find(node => node.props.children === translation.t('history.deleteFiles'))!.props.disabled).toBe(true);
+    expect(root.findAllByType(host('Text')).some(node => node.props.children === translation.t('history.skippedExisting', { count: 2 }))).toBe(true);
+  });
+
+  it('includes audio and GIF in Other and forwards the stored folder grant on open and retry', async () => {
+    const item = history([...rows(1, 'audio'), ...rows(1, 'gif')]);
+    item.saveMethod = 'saf-custom-folder';
+    item.folderTreeUri = 'content://provider/tree/opaque';
+    item.outputFolderPath = 'opaque/chatStamp/test';
+    const root = await renderHistory(item);
+    expect(root.findAllByType(host('Text')).some(node => node.props.children === translation.t('history.mediaCounts', { photos: 0, videos: 0, other: 2 }))).toBe(true);
+    control.folder.mockResolvedValue('manual-fallback');
+    await press(findButton(root, translation.t('history.openFolder')));
+    await act(async () => { await root.findByType(host('FolderFallbackSheet')).props.onRetryOpenFolder(); });
+    for (const call of control.folder.mock.calls) {
+      expect(call).toEqual([item.outputFolderPath, { treeUri: item.folderTreeUri, persistedPermission: true }, item.outputFolderPath]);
+    }
+    expect(control.folder).toHaveBeenCalledTimes(2);
+  });
 });

@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import { describe, expect, it } from 'vitest';
 import { createInstance } from 'i18next';
 import { completionPresentation, getResultStatusKey } from '../src/screens/resultsLogic';
@@ -7,7 +8,7 @@ import he from '../src/i18n/locales/he.json';
 
 function saved(filename: string, verified = true): SaveFileResult {
   return {
-    filename, ok: true, outcome: 'saved', mediaType: 'video',
+    ...verifiedMessageEvidence(), filename, ok: true, outcome: 'saved', mediaType: 'video',
     dateCorrectionVerified: verified, dateVerification: verified ? 'verified' : 'unverified',
     galleryMaySortByImportTime: !verified
   };
@@ -141,7 +142,7 @@ describe('truthful completion presentation', () => {
 
   it('retains truthful aggregate counts when per-file results are unavailable', () => {
     expect(completionPresentation(completion({ saved: 3, cancelled: 2, failed: 1, dateCorrected: 2, results: undefined })))
-      .toMatchObject({ savedCount: 3, cancelledCount: 2, failedCount: 1, dateVerifiedCount: 2 });
+      .toMatchObject({ savedCount: 3, cancelledCount: 2, failedCount: 1, dateVerifiedCount: 0 });
   });
 
   it('does not claim a completed save before any completion exists', () => {

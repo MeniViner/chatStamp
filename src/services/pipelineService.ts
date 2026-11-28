@@ -1,4 +1,5 @@
 import type { AppSettings, CompletionSummary, ExtractedMediaFile, MediaTypeSelection, ProcessingProgress, SaveFileResult } from '../types/media';
+import { hasVerifiedSourceDate } from '../lib/dateEvidence';
 import { getMimeTypeForMedia } from '../lib/mediaClassifier';
 import { getSelectedSaveCandidates } from '../store/selectionLogic';
 import { defaultOutputOrganization, legacyOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
@@ -49,6 +50,13 @@ export async function runSavePipeline({
     timestampMillis,
     dateSource: file.dateSource ?? (file.matchedRecord ? 'chat' : 'none'),
     timeZone: file.timeZone,
+    timeZoneAssumed: file.timeZoneAssumed,
+    sourceDateIso: file.dateIso ?? file.matchedRecord?.messageDateIso,
+    sourceClockText: file.matchedRecord?.sourceClockText,
+    sourceTranscriptPath: file.sourceTranscriptPath,
+    datePrecision: file.datePrecision,
+    sourceIsTranscript: file.sourceKind === 'chat-transcript',
+    messageIndex: file.matchedRecord?.messageIndex,
     whatsAppDateIso: file.matchedRecord?.messageDateIso,
     dateAmbiguous: file.dateAmbiguous ?? false,
     senderName: file.matchedRecord?.sender
@@ -70,23 +78,22 @@ export async function runSavePipeline({
   }, onProgress);
 
   const sources = new Map(selected.map((candidate) => [candidate.file.id, candidate]));
-  const results = nativeResult.results.map<SaveFileResult>((result) => {
+  const results = nativeResult.results.map((result) => {
     const candidate = sources.get(result.entryId);
-    const chatDate = candidate?.file.matchedRecord?.messageDateIso ?? null;
-    const target = result.timestampSource === 'capture'
-      ? Date.parse(chatDate ?? '')
-      : candidate?.timestampMillis;
-    const dateCorrectionVerified = result.ok && result.dateVerification === 'verified' && chatDate !== null
-      && candidate?.file.dateAmbiguous !== true
-      && typeof target === 'number' && typeof result.targetTimestampMillis === 'number'
-      && Math.abs(result.targetTimestampMillis - target) <= 2000;
+    // An existing output keeps the evidence from the operation that wrote it.
+    if (!candidate || result.outcome === 'skipped' || result.reconciled || result.sourceDateKind !== undefined) return result;
+    const { file, timestampMillis } = candidate;
     return {
       ...result,
-      originalTimestampMillis: candidate?.timestampMillis ?? result.originalTimestampMillis,
-      whatsAppDateIso: chatDate,
-      dateAmbiguous: candidate?.file.dateAmbiguous ?? result.dateAmbiguous,
-      dateCorrectionVerified,
-      galleryMaySortByImportTime: result.ok && isVisual(result) && result.dateVerification !== 'verified'
+      originalTimestampMillis: timestampMillis ?? result.originalTimestampMillis,
+      whatsAppDateIso: file.matchedRecord?.messageDateIso ?? null,
+      sourceDateKind: file.dateSource,
+      sourceTranscriptPath: file.sourceTranscriptPath, sourceClockText: file.matchedRecord?.sourceClockText,
+      sourceDateIso: file.dateIso ?? file.matchedRecord?.messageDateIso,
+      dateAmbiguous: file.dateAmbiguous ?? result.dateAmbiguous,
+      timeZone: file.timeZone, timeZoneAssumed: file.timeZoneAssumed,
+      datePrecision: file.datePrecision, sourceIsTranscript: file.sourceKind === 'chat-transcript',
+      messageIndex: file.matchedRecord?.messageIndex, senderName: file.matchedRecord?.sender
     };
   });
 
@@ -99,11 +106,7 @@ export async function summarizeNativeSave(
   selectedFiles = nativeResult.results.length
 ): Promise<CompletionSummary> {
   const results = nativeResult.results.map<SaveFileResult>((result) => {
-    const chatTime = Date.parse(result.whatsAppDateIso ?? '');
-    const target = result.timestampSource === 'capture' ? chatTime : result.originalTimestampMillis;
-    const verified = result.ok && result.dateVerification === 'verified' && result.dateAmbiguous !== true
-      && Number.isFinite(chatTime) && typeof target === 'number' && Number.isFinite(target)
-      && typeof result.targetTimestampMillis === 'number' && Math.abs(result.targetTimestampMillis - target) <= 2000;
+    const verified = hasVerifiedSourceDate(result);
     return { ...result, dateCorrectionVerified: verified,
       galleryMaySortByImportTime: result.ok && isVisual(result) && result.dateVerification !== 'verified' };
   });

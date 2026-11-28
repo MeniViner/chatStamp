@@ -178,3 +178,21 @@ describe('owner UX14 actual transcript identity and eligible ordering', () => {
     expect(item.filename).toBe('chosen-year-first.txt');
   });
 });
+
+it('keeps the applied date range when an invalid draft is dismissed, including on the next save', async () => {
+  const renderer = await mount();
+  const openFilters = () => press(find(renderer, 'IconButton', node => node.props.accessibilityLabel === 'picker.filters'));
+  const enter = (key: string, date: string) => act(async () => find(renderer, 'TextInput', node => node.props.accessibilityLabel === key).props.onChangeText(date));
+  await openFilters();
+  await enter('picker.from', '2019-02-27');
+  await press(find(renderer, 'Button', contains('picker.apply')));
+  const expected = ['ordinary-chat-named-document', 'photo'];
+  expect(ids(renderer)).toEqual(expected);
+  await openFilters();
+  await enter('picker.to', '2019-02-31');
+  expect(find(renderer, 'Button', contains('picker.apply')).props.disabled).toBe(true);
+  await act(async () => find(renderer, 'PremiumBottomSheet', node => node.props.visible).props.onDismiss());
+  expect(ids(renderer)).toEqual(expected);
+  await openFilters();
+  expect(find(renderer, 'TextInput', node => node.props.accessibilityLabel === 'picker.to').props.value).toBe('');
+});

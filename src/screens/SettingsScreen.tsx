@@ -3,6 +3,7 @@ import { BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'r
 import * as Application from 'expo-application';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Snackbar, Text } from 'react-native-paper';
+import { SourceTimeZoneSetting } from '../components/SourceTimeZoneSetting';
 import { BottomSheet } from '../components/BottomSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { openAppLanguageSettings } from '../native/appLanguage';
@@ -208,6 +209,7 @@ export function SettingsScreen() {
               value={settings.alwaysUseMessageDate}
               onValueChange={(alwaysUseMessageDate) => void saveSettings({ alwaysUseMessageDate })}
             />
+            <SourceTimeZoneSetting value={settings.sourceTimeZone} onSave={(sourceTimeZone) => saveSettings({ sourceTimeZone })} />
             <Detail icon="folder-outline" label={t('settings.lastOutputFolder')} value={settings.lastOutputFolder ?? t('settings.noneYet')} path />
           </ListGroup>
         </Section>

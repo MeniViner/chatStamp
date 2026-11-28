@@ -1,4 +1,44 @@
 {
+  "evidence": {
+    "why": "Why this date?",
+    "source": "Source: {{source}}",
+    "transcriptPath": "Source transcript: {{path}}",
+    "writtenClock": "Date and time as written: {{date}}",
+    "sources": {
+      "unknown": "Source not recorded",
+      "chat": "Chat message",
+      "filename": "File name",
+      "none": "No source date",
+      "capture": "Camera metadata",
+      "transcript": "Latest parsed message in the transcript",
+      "zip-entry": "Archive entry timestamp"
+    },
+    "precision": "Source precision: {{precision}}",
+    "units": {
+      "day": "Day only",
+      "minute": "Minute",
+      "second": "Second"
+    },
+    "assumedZone": "Assumed source time zone: {{zone}}",
+    "confirmedZone": "Selected source time zone: {{zone}}",
+    "recordedZone": "Recorded time zone: {{zone}}",
+    "zoneTitle": "Source time zone",
+    "zoneHelp": "Choose the time zone used by the phone that exported the chat. Changes apply on the next import. Clear the field to use the device assumption.",
+    "zoneInput": "Time zone (e.g. Asia/Jerusalem)",
+    "applyZone": "Apply time zone",
+    "useDeviceZone": "Confirm {{zone}} for future imports",
+    "invalidZone": "Enter a valid time zone, such as Asia/Jerusalem.",
+    "sourceDate": "Source date: {{date}}",
+    "sender": "Sender: {{sender}}",
+    "entry": "Transcript entry {{number}}",
+    "usedCapture": "The camera timestamp was preserved.",
+    "ordering": "Seconds were added to keep attachments from the same minute in order.",
+    "target": "Write target (UTC): {{date}}",
+    "embedded": "Embedded readback (UTC): {{date}}",
+    "indexed": "Indexed photo/video date (UTC): {{date}}",
+    "modified": "Modification readback (UTC): {{date}}",
+    "unavailable": "Unavailable"
+  },
   "picker": {
     "openItem": "Open {{name}}, {{sender}}, {{date}}",
     "selectItem": "Select {{name}}",
@@ -31,6 +71,10 @@
     },
     "rangeHint": "Hold and drag to select a range, or tap checkboxes and day headings.",
     "skippedEntries": "{{count}} unsupported or unsafe archive entries were excluded.",
+    "matchCoverage": "Linked to messages: {{matched}} of {{total}} files",
+    "messageCounts": "{{messages}} parsed messages · {{senders}} senders · {{unparsed}} unparsed entries",
+    "referenceCounts": "{{references}} explicit attachments · {{missing}} references without a file · {{excluded}} references to excluded entries · {{ambiguous}} ambiguous references · {{undatable}} with an invalid time · {{omitted}} omitted-media notices",
+    "unmatchedSources": "{{unmatched}} files without a proven message. Date source: filename {{filename}}, archive {{archive}}, unavailable {{undated}}.",
     "importSummary": "Import summary",
     "skippedSample": "Showing {{shown}} of {{total}} excluded entries",
     "skippedReasons": {
@@ -77,10 +121,12 @@
     "transcriptPreviousSection": "Previous section",
     "transcriptNextSection": "Continue transcript",
     "transcriptEnd": "End of transcript",
-    "transcriptSearch": "Search this section",
+    "transcriptContinued": "This section begins in the middle of a long message or text block.",
+    "transcriptSearchResult": "Selected search result",
+    "transcriptSearch": "Search the transcript",
     "transcriptMe": "Which one is you?",
     "transcriptMatches": "Matches in this section: {{count}}",
-    "transcriptNoMatches": "No matching messages in this section",
+    "transcriptNoMatches": "No matches",
     "transcriptAttachment": "Attached file"
   },
   "common": {
@@ -127,7 +173,7 @@
     "sharedExportName": "WhatsApp export",
     "chooseZip": "Choose ZIP",
     "heroTitle": "chatStamp",
-    "heroBody": "Save exported media as real Android files with their original WhatsApp dates.",
+    "heroBody": "Save files from a WhatsApp export and see which message dates can be verified.",
     "infoLocalBody": "Files are processed on this device. No accounts, cloud upload, or server APIs.",
     "shareTitle": "Share straight from WhatsApp",
     "shareBody": "There is no need to save an export file yourself. From WhatsApp, export the chat with media and choose chatStamp in the share sheet.",
@@ -137,7 +183,7 @@
     "appName": "chatStamp",
     "intro": {
       "title": "Put memories back in time",
-      "body": "Import a WhatsApp chat export, choose the files you want, and save them with their original message dates."
+      "body": "Choose files from a WhatsApp export. Before saving, see which ones can be linked to a message."
     },
     "export": {
       "title": "Export a chat from WhatsApp",
@@ -150,7 +196,7 @@
     "features": {
       "dates": {
         "title": "Original dates",
-        "body": "Photos and videos return to the day they were sent."
+        "body": "See whether the date comes from the message or the filename."
       },
       "local": {
         "title": "Stays on your phone",
@@ -330,12 +376,12 @@
     "startOverBody": "This will clear the current results and return to import.",
     "startOver": "Start over",
     "folderPathCopied": "Folder path copied. Open My Files > Internal storage > Pictures > chatStamp.",
-    "openGalleryFallback": "Open Gallery and look for chatStamp. Folder path copied.",
+    "openGalleryFallback": "Open Gallery and look for the chatStamp folder.",
     "copyFolderPath": "Copy folder path",
     "openFirstSavedItem": "Open first saved item",
     "openFolder": "Open folder",
     "openFolderFallbackTitle": "Folder opening depends on your device",
-    "openFolderFallback": "Android did not allow direct folder opening. The file navigator opened at the closest available location; browse to the destination folder if needed.",
+    "openFolderFallback": "Android could not open this folder directly. Use Files to browse to the destination.",
     "shareOutputFiles": "Share files",
     "shareSheetTitle": "What to share?",
     "shareAction": "Share",
@@ -375,6 +421,8 @@
     "fileCancelled": "Cancelled",
     "dateVerified": "Message date verified",
     "dateNotVerified": "Message date not verified",
+    "retryCleanup": "Retry temporary-file cleanup",
+    "cleanupIncomplete": "Saving finished. Temporary import files may remain on this device.",
     "cleanupFailed": "Could not finish cleanup. Try again; saved files remain.",
     "fileAlreadySaved": "Already saved earlier",
     "shareBatchHint": "Share up to {{limit}} files at a time. Use Next files for the rest. Opening a share app does not confirm delivery.",
@@ -405,17 +453,27 @@
     "deleteRecordTitle": "Delete history record?",
     "deleteRecordBody": "This removes the record from the app history. Exported files stay on the device.",
     "deleteFilesTitle": "Delete history and files?",
-    "deleteFilesBody": "This removes the history record and also tries to delete the exported files from storage.",
+    "deleteFilesBody": "Delete the {{count}} remaining files created by this export? The record is removed only when all of them are deleted.",
     "recordDeleted": "History record deleted.",
-    "filesDeleted": "History record and files deleted.",
+    "deletionPartial": "Deleted {{deleted}} files. {{failed}} could not be deleted. The record was kept for retry.",
+    "outputDeleted": "File deleted.",
+    "outputDeleteFailed": "File deletion could not be confirmed.",
+    "deletionRemaining": "{{count}} files still need deletion. Check folder access and retry from the actions menu.",
+    "deletionUnknown": "Deletion could not be confirmed. Check the files and open History again.",
+    "noCreatedOutputs": "This record has no files available to delete.",
+    "skippedExisting": "Previously saved files skipped: {{count}}.",
+    "filesDeleted": "Deleted {{deleted}} files and removed their history record.",
     "partial": "Partially saved",
     "cancelled": "Cancelled",
     "summaryCancelledCounts": "{{saved}} saved • {{cancelled}} cancelled • {{failed}} failed",
     "actions": "History actions"
   },
   "error": {
+    "transcriptTitle": "Choose the conversation text",
+    "transcriptOption": "TXT {{number}} · {{messages}} message headers · {{matches}} attachment references with names found in the archive sample",
     "parsingTitle": "Parsing failed",
     "codes": {
+      "CHOOSE_TRANSCRIPT": "Several text files contain conversation messages. Select the transcript to use for sender and date matching. The counts below describe the beginning of each text file.",
       "NO_TRANSCRIPT": "The conversation text was not included. In WhatsApp, use Export chat, Include media, then choose chatStamp.",
       "ZIP_INVALID": "This export could not be read. Export the chat again from WhatsApp with media and share it to chatStamp, or choose another export file.",
       "NO_SPACE": "There is not enough free space. Free some space and try again.",

@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import { describe, expect, it } from 'vitest';
 import { getResultStatusKey } from '../src/screens/resultsLogic';
 import type { SaveFileResult } from '../src/types/media';
@@ -13,7 +14,7 @@ describe('save outcome and date verification', () => {
 
   it('distinguishes preserved capture dates from restored message dates', () => {
     expect(getResultStatusKey(row({ timestampSource: 'capture', dateVerification: 'verified' }))).toBe('results.status.capturePreserved');
-    expect(getResultStatusKey(row({ timestampSource: 'chat', dateCorrectionVerified: true, dateVerification: 'verified' }))).toBe('results.status.dateFixed');
+    expect(getResultStatusKey(row({ ...verifiedMessageEvidence(), dateCorrectionVerified: true }))).toBe('results.status.dateFixed');
   });
 
   it('reports index verification limits even when the file was saved', () => {

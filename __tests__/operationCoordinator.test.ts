@@ -125,6 +125,17 @@ describe('pipeline runtime share and foreground-service coordination', () => {
     store.getState().reset();
   });
 
+  it('keeps completed outputs visible and retries temporary-file cleanup without repeating the save', async () => {
+    const importedSession = imported();
+    store.setState({ stage: 'results', workingDirectory: importedSession.workingDirectory,
+      completion: { ...completion, cacheCleared: false }, importOperationId: 'import-fixture' });
+    mocks.native.releaseImportAsync.mockRejectedValueOnce(new Error('busy'));
+    await expect(coordinator.retryCompletedCleanup()).rejects.toThrow();
+    expect(store.getState().completion?.cacheCleared).toBe(false);
+    await coordinator.retryCompletedCleanup();
+    expect(store.getState()).toMatchObject({ stage: 'results', completion: { saved: 1, cacheCleared: true } });
+  });
+
   afterEach(() => {
     detach.splice(0).forEach((remove) => remove());
   });

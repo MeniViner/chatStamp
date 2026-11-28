@@ -23,7 +23,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-application', () => ({ nativeApplicationVersion: '0.2.0', nativeBuildVersion: '14' }));
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar' }));
+vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar', TextInput: 'TextInput', Button: 'Button' }));
 vi.mock('../src/components/BottomSheet', async () => {
   const { createElement } = await import('react');
   return { BottomSheet: ({ children, footer, ...props }: { visible: boolean; children?: React.ReactNode; footer?: React.ReactNode }) =>
@@ -140,6 +140,23 @@ describe('owner UX14 actual Settings category navigation', () => {
     expect(usePipelineStore.getState()).toMatchObject({ stage: 'selectFiles', workingDirectory: 'file:///cache/chatstamp/retained/' });
     expect(usePipelineStore.getState().selectedFileIds).toEqual(new Set(['visible', 'hidden']));
     expect(control.discard).not.toHaveBeenCalled();
+  });
+
+  it('accepts a corrected source zone, retains it on reload, and rejects an invalid zone', async () => {
+    const renderer = await mount();
+    await enter(renderer, 'settings.categories.saving.title');
+    const field = () => find(renderer, 'TextInput', (node) => node.props.label === 'evidence.zoneInput');
+    const apply = () => find(renderer, 'Button', (node) => node.props.children === 'evidence.applyZone');
+    await act(async () => field().props.onChangeText('Invalid/Zone'));
+    expect(apply().props.disabled).toBe(true);
+    await act(async () => field().props.onChangeText('Asia/Jerusalem'));
+    expect(apply().props.disabled).toBe(false);
+    await press(apply());
+    await useSettingsStore.getState().loadSettings();
+    expect(useSettingsStore.getState().settings.sourceTimeZone).toBe('Asia/Jerusalem');
+    await act(async () => field().props.onChangeText(''));
+    await press(apply());
+    expect(useSettingsStore.getState().settings.sourceTimeZone).toBeUndefined();
   });
 
   it('opens Help from the About row with the app logo and version', async () => {

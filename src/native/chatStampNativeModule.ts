@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import type { DateSource, DuplicateHandlingMode, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
+import type { DatePrecision, DateSource, DuplicateHandlingMode, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
 import type { OperationProgress } from '../lib/operationProgress';
 import type { PipelineErrorCode } from '../lib/pipelineErrors';
 import type { OutputFolderLabels } from '../lib/outputOrganization';
@@ -43,6 +43,13 @@ export type NativeSaveMediaItem = {
   timeZone?: string;
   senderName?: string;
   whatsAppDateIso?: string;
+  sourceDateIso?: string;
+  sourceClockText?: string;
+  sourceTranscriptPath?: string;
+  sourceIsTranscript?: boolean;
+  datePrecision?: DatePrecision;
+  timeZoneAssumed?: boolean;
+  messageIndex?: number;
   dateAmbiguous?: boolean;
 };
 

@@ -1,6 +1,6 @@
 # Android technical notes
 
-Current source: **0.2.0/code 6**, Expo 55.0.32/core 55.0.27, RN 0.83.10, min SDK 30, compile/target 36, build-tools 36.0.0 and NDK 27.1.12297006. These are source/configuration facts; the updated candidate's full smoke, CI, signed-artifact and runtime checks remain pending. Consult the dated [verification record](VERIFICATION.md) for results tied to a particular source, binary, handset and Gallery.
+The November 28 audit candidate is based on 0.2.3/code 17, Expo SDK 55 and React Native 0.83, with Android min SDK 30 and target 36. See the dated [verification record](VERIFICATION.md) for build and device coverage.
 
 ## Import and archive policy
 
@@ -32,7 +32,7 @@ A nested ZIP is an attachment, not a recursively expanded archive. Import suppor
 
 Free-space checks run before/while writing. Limit/space errors are coded and partial extraction cleanup is awaited. Payloads remain streamed; metadata and retained samples still use memory within these limits, so this is not a claim of constant total memory for every archive.
 
-[`importService.ts`](../src/services/importService.ts) and [`transcriptDetection.ts`](../src/lib/transcriptDetection.ts) choose the transcript in TypeScript from every returned TXT candidate. Kotlin does not score WhatsApp lines. The selected transcript is read only within the parsing limit and remains a selectable document; other supported TXT candidates remain attachments. Parser/matcher fixtures exercise Android/iOS, Hebrew, year-first, ambiguous date order, attachment collisions and time-zone cases. A filename-derived date is approximate; an unavailable date is not replaced with today.
+[`importService.ts`](../src/services/importService.ts) and [`transcriptDetection.ts`](../src/lib/transcriptDetection.ts) evaluate the returned TXT samples in TypeScript. When more than one sample contains message headers, the user chooses from the candidates with their paths and sampled reference counts. Kotlin does not score WhatsApp lines. The selected transcript is read only within the parsing limit and remains a selectable document; other supported TXT candidates remain attachments. Parser/matcher fixtures exercise Android/iOS, Hebrew, year-first, ambiguous date order, attachment collisions and time-zone cases. Only unique explicit attachment references establish a message link. The source time zone is recorded as assumed until confirmed. A day-only filename has day precision. An unavailable date remains unknown. Stored receipts distinguish the source clock, storage target and observed timestamps.
 
 ## Shares, progress and operation lifetime
 

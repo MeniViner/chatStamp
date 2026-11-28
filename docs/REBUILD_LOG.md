@@ -1666,3 +1666,9 @@ Gradle, release verifier and its tests). Signed AAB and minified QA APK built an
 verified (see VERIFICATION). `CHATSTAMP_PLAY_SERVICE_ACCOUNT_JSON` is not set and
 AGENTS.md forbids automating Play Console with the owner's login, so the upload is
 handed to the owner with exact steps in `dist/play/release-0.2.3-17/README.md`.
+
+## 2026-11-28 — External product audit remediation
+
+Starting at merged code 17, the implementation, regression and review passes covered the sixteen numbered audit findings. Attachments require explicit, uniquely resolved message references. Import now reports missing, omitted, ambiguous and fallback data, asks about competing transcripts and exposes the source time zone. Date evidence follows the file through save, recovery and history. The filter commits a valid draft on Apply. History admits deletion only for outputs created by that operation, persists partial progress, and reuses the original SAF grant. Clipboard access is explicit. Completed saves expose failed cache cleanup and a retry action. Transcript search scans bounded pages and displays the chosen excerpt.
+
+Independent review added regressions for crossing midnight within Android's storage tolerance, inherited duplicate receipts, and old count-only history records without original evidence. A selected result far down a section was initially off screen. Try another way: retain its excerpt when opening that section. See the dated verification entry for runtime and field-test boundaries.

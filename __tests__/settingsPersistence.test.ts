@@ -37,6 +37,19 @@ describe('actual settings repository commit and failure ordering', () => {
     useSettingsStore = (await import('../src/store/settingsStore')).useSettingsStore;
   });
 
+  it('keeps the previous committed source zone after a failed correction and supports retry and reset', async () => {
+    disk = { sourceTimeZone: 'Asia/Jerusalem' };
+    await useSettingsStore.getState().loadSettings();
+    io.write.mockRejectedValueOnce(new Error('NO_SPACE'));
+    await expect(useSettingsStore.getState().updateSettings({ sourceTimeZone: 'America/New_York' })).rejects.toThrow('NO_SPACE');
+    expect(useSettingsStore.getState().settings.sourceTimeZone).toBe('Asia/Jerusalem');
+    await useSettingsStore.getState().updateSettings({ sourceTimeZone: 'America/New_York' });
+    expect(disk?.sourceTimeZone).toBe('America/New_York');
+    await useSettingsStore.getState().updateSettings({ sourceTimeZone: undefined });
+    await useSettingsStore.getState().loadSettings();
+    expect(useSettingsStore.getState().settings.sourceTimeZone).toBeUndefined();
+  });
+
   it('rejects writes before a successful load instead of overwriting unknown existing choices', async () => {
     await expect(useSettingsStore.getState().updateSettings({ languagePreference: 'he' })).rejects.toThrow();
     expect(io.write).not.toHaveBeenCalled();

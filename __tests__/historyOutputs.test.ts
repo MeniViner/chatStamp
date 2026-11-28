@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HISTORY_INDEX_FILE, HistoryRepository, historyDetailFileName, type HistoryStorage } from '../src/services/historyService';
 import { createExportHistoryItem, historyPresentation } from '../src/store/historyLogic';
@@ -34,7 +35,7 @@ const secondUri = 'content://media/external/images/media/12';
 const timestamp = Date.parse('2019-02-26T10:30:00Z');
 
 function output(overrides: Partial<SaveFileResult> = {}): SaveFileResult {
-  return { entryId, filename: 'photo.jpg', mediaType: 'photo', ok: true, outcome: 'saved', insertedUri: firstUri,
+  return { ...verifiedMessageEvidence('2019-02-26T10:30:00Z'), entryId, filename: 'photo.jpg', mediaType: 'photo', ok: true, outcome: 'saved', insertedUri: firstUri,
     outputPath: `${directory}/photo.jpg`, outputDirectory: directory, sourcePath: 'photos/photo.jpg',
     dateCorrectionVerified: true, galleryMaySortByImportTime: false, dateVerification: 'verified',
     timestampSource: 'chat', whatsAppDateIso: '2019-02-26T10:30:00Z', originalTimestampMillis: timestamp,
@@ -281,7 +282,21 @@ describe('history retains real outputs and isolates import sessions', () => {
     expect(loaded.records[0].allFilesHadTimestampsFixed).toBe(true);
   });
 
-  it('retains legacy IDs/output URIs during migration alongside a new same-archive session', async () => {
+  it('downgrades a receipt lacking source evidence and a missing detail file without changing the saved count', async () => {
+    const storage = new MemoryStorage();
+    const old = output({ sourceDateKind: undefined, timeZoneAssumed: undefined });
+    const { savedFiles: _rows, ...summary } = item([old]);
+    summary.allFilesHadTimestampsFixed = true;
+    const index = JSON.stringify({ version: 2, items: [summary] });
+    storage.files.set(HISTORY_INDEX_FILE, index);
+    const repository = new HistoryRepository(storage);
+    expect((await repository.load())[0]).toMatchObject({ allFilesHadTimestampsFixed: false, counts: { totalSaved: 1 }, detailsMissing: true });
+    storage.files.set(historyDetailFileName(summary.id), JSON.stringify({ version: 2, summary, results: [old] }));
+    expect((await repository.load())[0]).toMatchObject({ allFilesHadTimestampsFixed: false, counts: { totalSaved: 1 } });
+    expect((await repository.readDetails(summary.id))?.[0]).toMatchObject({ insertedUri: firstUri, dateCorrectionVerified: false });
+  });
+
+  it('retains legacy IDs/output URIs during migration and requires evidence of ownership for deletion', async () => {
     const storage = new MemoryStorage();
     const legacy = { ...item([uncertain({ insertedUri: undefined, scannedUri: firstUri, outcome: undefined })]), id: '2026-05-02T12:00:00Z-legacy', saveMethod: 'termux-parity' as const };
     storage.files.set('export-history.v1.json', JSON.stringify([legacy]));
@@ -291,7 +306,10 @@ describe('history retains real outputs and isolates import sessions', () => {
     const loaded = await reload(storage);
     expect(loaded.records.find((record) => record.id === legacy.id)).toMatchObject({ allFilesHadTimestampsFixed: false, saveMethod: 'termux-parity' });
     expect(loaded.saved).toBe(2);
-    await expectReachable(loaded.rows, [firstUri, secondUri]);
+    await shareOutputFiles(loaded.rows, ['photo']);
+    expect(native.share.mock.lastCall?.[0]).toHaveLength(2);
+    await deleteOutputFiles(loaded.rows);
+    expect(native.remove.mock.lastCall?.[0]).toEqual([expect.objectContaining({ uri: secondUri })]);
   });
 
   it('uses a bounded safe stable session identity and rejects invalid supplied basenames without altering history', async () => {
@@ -399,4 +417,70 @@ describe('custom destination metadata survives only a matching cold terminal rep
     expect((await reload(storage)).records[0].folderTreeUri).toBe(knownB);
     expectDurableTree(storage, updated.id, knownB);
   });
+});
+
+describe('deletion from one export record', () => {
+  it('never sends skipped or failed outputs from another import for deletion', async () => {
+    const original = output();
+    const skipped = output({ outcome: 'skipped', failureReason: 'already-saved' });
+    const failed = attempt('failed', { insertedUri: secondUri });
+    const storage = new MemoryStorage();
+    const repository = new HistoryRepository(storage);
+    await repository.save(item([original]));
+    const rerun = item([skipped, failed], 'rerun');
+    await repository.save(rerun);
+    await repository.deleteCreatedOutputs(rerun.id, deleteOutputFiles);
+    expect(native.remove).not.toHaveBeenCalled();
+    expect(await repository.readDetails(rerun.id)).toHaveLength(2);
+    expect(await repository.readDetails(item([original]).id)).toEqual([original]);
+  });
+
+  it('persists partial deletion across restart and retries only the failed output', async () => {
+    const storage = new MemoryStorage();
+    const repository = new HistoryRepository(storage);
+    const second = output({ filename: 'second.jpg', entryId: 'second', insertedUri: secondUri });
+    const record = item([output(), second]);
+    await repository.save(record);
+    native.remove.mockResolvedValueOnce({ deleted: 1, failed: 1, results: [
+      { target: firstUri, deleted: true }, { target: secondUri, deleted: false, reason: 'permission' }
+    ] });
+    expect(await repository.deleteCreatedOutputs(record.id, deleteOutputFiles)).toMatchObject({ deleted: 1, failed: 1 });
+    const restarted = new HistoryRepository(storage);
+    expect((await restarted.load())[0].counts.totalSaved).toBe(2);
+    const details = await restarted.readDetails(record.id);
+    expect(details?.find(row => row.insertedUri === firstUri)?.outputDeleted).toBe(true);
+    native.remove.mockResolvedValueOnce({ deleted: 1, failed: 0, results: [{ target: secondUri, deleted: true }] });
+    expect(await restarted.deleteCreatedOutputs(record.id, deleteOutputFiles)).toEqual({ deleted: 1, failed: 0 });
+    expect(native.remove.mock.lastCall?.[0]).toEqual([expect.objectContaining({ uri: secondUri })]);
+    expect(await restarted.load()).toEqual([]);
+  });
+});
+
+it('keeps an output claimed as saved by two independent records and preserves both records', async () => {
+  const storage = new MemoryStorage();
+  const repository = new HistoryRepository(storage);
+  const original = item([output()]);
+  await repository.save(original);
+  await repository.save(item([output()], 'another-save'));
+  expect(await repository.deleteCreatedOutputs(original.id, deleteOutputFiles)).toEqual({ deleted: 0, failed: 1 });
+  expect(native.remove).not.toHaveBeenCalled();
+  expect(await repository.load()).toHaveLength(2);
+});
+
+it('rejects a deletion receipt for the wrong output and retains its detail', async () => {
+  const repository = new HistoryRepository(new MemoryStorage());
+  const original = item([output()]);
+  await repository.save(original);
+  native.remove.mockResolvedValue({ deleted: 1, failed: 0, results: [{ target: secondUri, deleted: true }] });
+  expect(await repository.deleteCreatedOutputs(original.id, deleteOutputFiles)).toEqual({ deleted: 0, failed: 1 });
+  expect(await repository.readDetails(original.id)).toMatchObject([{ outputDeleteFailed: true }]);
+});
+
+it('protects a path-only record if another record claims that same output via URI and its public path', async () => {
+  const repository = new HistoryRepository(new MemoryStorage());
+  const legacy = item([output({ insertedUri: undefined, scannedUri: undefined, outputPath: '/sdcard/Pictures/chatStamp/QA/photo.jpg' })], 'path-only');
+  await repository.save(legacy);
+  await repository.save(item([output()], 'uri-owner'));
+  expect(await repository.deleteCreatedOutputs(legacy.id, deleteOutputFiles)).toEqual({ deleted: 0, failed: 1 });
+  expect(native.remove).not.toHaveBeenCalled();
 });

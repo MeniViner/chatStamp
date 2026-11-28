@@ -1,4 +1,44 @@
 {
+  "evidence": {
+    "why": "מה מקור התאריך?",
+    "source": "מקור: {{source}}",
+    "transcriptPath": "תמליל המקור: {{path}}",
+    "writtenClock": "התאריך והשעה כפי שנכתבו: {{date}}",
+    "sources": {
+      "unknown": "מקור לא מתועד",
+      "chat": "הודעה בשיחה",
+      "filename": "שם הקובץ",
+      "none": "לא נמצא תאריך מקור",
+      "capture": "נתוני המצלמה",
+      "transcript": "ההודעה האחרונה שזוהתה בתמליל",
+      "zip-entry": "זמן השינוי ברשומת הייצוא"
+    },
+    "precision": "דיוק במקור: {{precision}}",
+    "units": {
+      "day": "יום בלבד",
+      "minute": "דקה",
+      "second": "שנייה"
+    },
+    "assumedZone": "אזור זמן משוער של המקור: {{zone}}",
+    "confirmedZone": "אזור הזמן שנבחר למקור: {{zone}}",
+    "recordedZone": "אזור הזמן שנרשם: {{zone}}",
+    "zoneTitle": "אזור הזמן של השיחה",
+    "zoneHelp": "יש לבחור את אזור הזמן של הטלפון שממנו יוצאה השיחה. השינוי יחול בייבוא הבא. שדה ריק משתמש באזור המכשיר כהערכה.",
+    "zoneInput": "אזור זמן (למשל Asia/Jerusalem)",
+    "applyZone": "החלת אזור הזמן",
+    "useDeviceZone": "שימוש באזור {{zone}} בייבואים הבאים",
+    "invalidZone": "יש להזין אזור זמן תקין, למשל Asia/Jerusalem.",
+    "sourceDate": "התאריך במקור: {{date}}",
+    "sender": "שולח: {{sender}}",
+    "entry": "רשומה {{number}} בתמליל",
+    "usedCapture": "נשמר זמן הצילום מהמצלמה.",
+    "ordering": "נוספו שניות כדי לשמור על סדר הקבצים שנשלחו באותה דקה.",
+    "target": "יעד הכתיבה (UTC): {{date}}",
+    "embedded": "הזמן שנקרא מתוך הקובץ (UTC): {{date}}",
+    "indexed": "תאריך התמונה או הסרטון באינדקס (UTC): {{date}}",
+    "modified": "זמן השינוי שנקרא (UTC): {{date}}",
+    "unavailable": "לא זמין"
+  },
   "picker": {
     "openItem": "פתיחת {{name}}, {{sender}}, {{date}}",
     "selectItem": "בחירת {{name}}",
@@ -31,6 +71,10 @@
     },
     "rangeHint": "לבחירת רצף: לחיצה ארוכה וגרירה. אפשר גם להקיש על תיבות הבחירה ועל כותרות התאריכים.",
     "skippedEntries": "{{count}} פריטים לא נתמכים או בעלי נתיב לא בטוח הושארו מחוץ לייבוא.",
+    "matchCoverage": "שויכו להודעות {{matched}} מתוך {{total}} קבצים",
+    "messageCounts": "{{messages}} הודעות פוענחו · {{senders}} שולחים · {{unparsed}} רשומות לא פוענחו",
+    "referenceCounts": "{{references}} צירופים מפורשים · {{missing}} הפניות ללא קובץ · {{excluded}} הפניות לפריטים שלא יובאו · {{ambiguous}} הפניות לא חד־משמעיות · {{undatable}} עם זמן לא תקין · {{omitted}} הודעות על מדיה שהושמטה",
+    "unmatchedSources": "ל־{{unmatched}} קבצים אין שיוך ודאי להודעה. מקור התאריך: שם הקובץ {{filename}}, הארכיון {{archive}}, ללא תאריך {{undated}}.",
     "importSummary": "סיכום הייבוא",
     "skippedSample": "מוצגים {{shown}} מתוך {{total}} פריטים שלא נכללו",
     "skippedReasons": {
@@ -77,10 +121,12 @@
     "transcriptPreviousSection": "הקטע הקודם",
     "transcriptNextSection": "המשך התמליל",
     "transcriptEnd": "סוף התמליל",
-    "transcriptSearch": "חיפוש בקטע הזה",
+    "transcriptContinued": "הקטע הזה מתחיל באמצע הודעה ארוכה או קטע טקסט.",
+    "transcriptSearchResult": "תוצאת החיפוש שנבחרה",
+    "transcriptSearch": "חיפוש בתמליל",
     "transcriptMe": "מי מהם אני?",
     "transcriptMatches": "תוצאות בקטע הזה: {{count}}",
-    "transcriptNoMatches": "אין הודעות תואמות בקטע הזה",
+    "transcriptNoMatches": "לא נמצאו תוצאות",
     "transcriptAttachment": "קובץ מצורף"
   },
   "common": {
@@ -127,7 +173,7 @@
     "sharedExportName": "ייצוא WhatsApp",
     "chooseZip": "בחירת קובץ ZIP",
     "heroTitle": "שחזור תאריכי מדיה מ-WhatsApp",
-    "heroBody": "שמירת קובצי מדיה מיוצאים כקובצי אנדרואיד תקניים, תוך הקפדה על חותמות הזמן המקוריות מ-WhatsApp.",
+    "heroBody": "אפשר לשמור קבצים מייצוא של WhatsApp ולראות אילו תאריכי הודעות ניתן לאמת.",
     "infoLocalBody": "הקבצים מעובדים מקומית על גבי המכשיר. ללא צורך בחשבונות משתמש, העלאה לענן או שרתי API.",
     "shareTitle": "משתפים מ־WhatsApp ישר לכאן",
     "shareBody": "אין צורך לשמור קובץ ידנית. מייצאים את השיחה מ־WhatsApp כולל מדיה ובוחרים ב־chatStamp בחלון השיתוף.",
@@ -137,7 +183,7 @@
     "appName": "chatStamp",
     "intro": {
       "title": "הזיכרונות חוזרים לתאריך שלהם",
-      "body": "מייבאים ייצוא של שיחת WhatsApp, בוחרים את הקבצים הרצויים ושומרים אותם עם תאריכי ההודעות המקוריים."
+      "body": "בוחרים קבצים מייצוא של שיחת WhatsApp. לפני השמירה אפשר לראות אילו מהם שויכו להודעה."
     },
     "export": {
       "title": "איך מייצאים שיחה מ־WhatsApp",
@@ -150,7 +196,7 @@
     "features": {
       "dates": {
         "title": "תאריכים מקוריים",
-        "body": "תמונות וסרטונים חוזרים ליום שבו נשלחו."
+        "body": "אפשר לראות אם מקור התאריך הוא ההודעה או שם הקובץ."
       },
       "local": {
         "title": "הכול נשאר בטלפון",
@@ -330,12 +376,12 @@
     "startOverBody": "פעולה זו תאפס את התוצאות הנוכחיות ותחזיר אותך למסך הייבוא.",
     "startOver": "התחלה מחדש",
     "folderPathCopied": "נתיב התיקייה הועתק ללוח. פתחו את: הקבצים שלי > אחסון פנימי > Pictures > chatStamp.",
-    "openGalleryFallback": "אנא פתחו את גלריית התמונות וחפשו את אלבום chatStamp. נתיב התיקייה הועתק לנוחותכם.",
+    "openGalleryFallback": "פתחו את גלריית התמונות וחפשו את התיקייה של chatStamp.",
     "copyFolderPath": "העתקת נתיב התיקייה",
     "openFirstSavedItem": "פתיחת הפריט הראשון שנשמר",
     "openFolder": "פתיחת תיקיית היעד",
     "openFolderFallbackTitle": "הפתיחה הישירה תלויה בהגדרות המכשיר",
-    "openFolderFallback": "אנדרואיד לא אפשר פתיחה ישירה של התיקייה. נפתח נווט הקבצים למיקום הקרוב ביותר; אם צריך, נווטו לתיקיית היעד.",
+    "openFolderFallback": "אנדרואיד לא הצליח לפתוח את התיקייה ישירות. אפשר לנווט אליה באפליקציית הקבצים.",
     "shareOutputFiles": "שתף קבצים",
     "shareSheetTitle": "מה לשתף?",
     "shareAction": "שתף",
@@ -375,6 +421,8 @@
     "fileCancelled": "בוטל",
     "dateVerified": "תאריך ההודעה אומת",
     "dateNotVerified": "תאריך ההודעה לא אומת",
+    "retryCleanup": "ניקוי הקבצים הזמניים מחדש",
+    "cleanupIncomplete": "השמירה הסתיימה. ייתכן שנותרו במכשיר קבצים זמניים מהייבוא.",
     "cleanupFailed": "לא ניתן להשלים את הניקוי. יש לנסות שוב; קבצים שנשמרו יישארו.",
     "fileAlreadySaved": "הקובץ נשמר בעבר",
     "shareBatchHint": "אפשר לשתף עד {{limit}} קבצים בכל פעם. לחצו על הקבצים הבאים כדי להגיע לשאר. פתיחת אפליקציית שיתוף אינה אישור שהקבצים נשלחו.",
@@ -405,17 +453,27 @@
     "deleteRecordTitle": "למחוק את רשומת ההיסטוריה?",
     "deleteRecordBody": "פעולה זו תמחק את הרשומה מהיסטוריית האפליקציה בלבד. הקבצים עצמם יישארו שמורים במכשיר.",
     "deleteFilesTitle": "למחוק את הרשומה והקבצים גם יחד?",
-    "deleteFilesBody": "פעולה זו תסיר את רשומת ההיסטוריה ותנסה למחוק בנוסף גם את הקבצים שיובאו אל אחסון המכשיר.",
+    "deleteFilesBody": "האם למחוק את {{count}} הקבצים שנותרו מהשמירה הזאת? הרשומה תוסר אחרי שכולם יימחקו.",
     "recordDeleted": "רשומת ההיסטוריה נמחקה בהצלחה.",
-    "filesDeleted": "רשומת ההיסטוריה והקבצים המשויכים אליה נמחקו בהצלחה.",
+    "deletionPartial": "נמחקו {{deleted}} קבצים. המחיקה נכשלה עבור {{failed}}. הרשומה נשמרה לניסיון נוסף.",
+    "outputDeleted": "הקובץ נמחק.",
+    "outputDeleteFailed": "לא ניתן לאשר את מחיקת הקובץ.",
+    "deletionRemaining": "קבצים שנותרו למחיקה: {{count}}. אפשר לבדוק את הגישה לתיקייה ולנסות שוב מתפריט הפעולות.",
+    "deletionUnknown": "לא ניתן לאשר את המחיקה. כדאי לבדוק את הקבצים ולפתוח שוב את ההיסטוריה.",
+    "noCreatedOutputs": "ברשומה הזאת אין קבצים שאפשר למחוק.",
+    "skippedExisting": "קבצים שהיו שמורים מראש ודולגו: {{count}}.",
+    "filesDeleted": "נמחקו {{deleted}} קבצים ורשומת ההיסטוריה הוסרה.",
     "partial": "שמירה חלקית",
     "cancelled": "בוטל",
     "summaryCancelledCounts": "{{saved}} נשמרו • {{cancelled}} בוטלו • {{failed}} נכשלו",
     "actions": "פעולות היסטוריה"
   },
   "error": {
+    "transcriptTitle": "בחירת תמליל השיחה",
+    "transcriptOption": "קובץ טקסט {{number}} · הודעות במדגם: {{messages}} · הפניות לקבצים ששמם נמצא בייצוא: {{matches}}",
     "parsingTitle": "שגיאה בפענוח הנתונים",
     "codes": {
+      "CHOOSE_TRANSCRIPT": "בייצוא נמצאו כמה קובצי טקסט עם הודעות. בחרו את התמליל שלפיו ישויכו השולחים והתאריכים. המספרים מתייחסים לתחילת כל תמליל.",
       "NO_TRANSCRIPT": "מלל השיחה לא נכלל. ב־WhatsApp בוחרים ״ייצוא צ׳אט״, ״כולל מדיה״ ואז משתפים עם chatStamp.",
       "ZIP_INVALID": "לא ניתן לקרוא את הייצוא. מייצאים שוב את השיחה מ־WhatsApp כולל מדיה ומשתפים עם chatStamp, או בוחרים קובץ ייצוא אחר.",
       "NO_SPACE": "אין מספיק מקום פנוי במכשיר. יש לפנות מקום ולנסות שוב.",

@@ -18,5 +18,5 @@ export function getMediaSaveTime(file: ExtractedMediaFile): number | undefined {
 }
 
 export function isApproximateDate(file: ExtractedMediaFile): boolean {
-  return file.dateAmbiguous === true || file.dateSource === 'filename' || file.dateSource === 'zip-entry';
+  return file.timeZoneAssumed === true || file.dateAmbiguous === true || file.dateSource === 'filename' || file.dateSource === 'zip-entry';
 }

@@ -1,10 +1,7 @@
 import type { CompletionSummary, SaveFileResult } from '../types/media';
 
-export function isMessageDateVerified(result: SaveFileResult): boolean {
-  return result.ok && result.dateCorrectionVerified && result.dateAmbiguous !== true
-    && result.dateVerification !== 'unverified' && result.dateVerification !== 'mtime-only'
-    && result.verificationReason !== 'date-unavailable';
-}
+import { isMessageDateVerified } from '../lib/dateEvidence';
+export { isMessageDateVerified };
 
 export type CompletionPresentation = {
   status: 'success' | 'cancelled' | 'partial' | 'failed' | 'skipped' | 'empty';
@@ -28,7 +25,7 @@ export function completionPresentation(completion?: CompletionSummary): Completi
   ).length);
   const dateVerifiedCount = rows.length > 0
     ? savedRows.filter(isMessageDateVerified).length
-    : Math.min(savedCount, completion?.dateCorrected ?? 0);
+    : 0;
   const resultCount = rows.length > 0 ? rows.length : savedCount + cancelledCount + failedCount;
   const counts = { savedCount, cancelledCount, failedCount, resultCount, dateVerifiedCount,
     summaryValues: { saved: savedCount, cancelled: cancelledCount, failed: failedCount, verified: dateVerifiedCount } };
@@ -53,7 +50,7 @@ export function getResultStatusKey(result: SaveFileResult): string {
   if (isMessageDateVerified(result)) return 'results.status.dateFixed';
   if (result.verificationReason === 'date-unavailable') return 'results.status.dateUnavailable';
   if (result.timestampSource === 'capture' && result.dateVerification === 'verified' && !result.dateAmbiguous) return 'results.status.capturePreserved';
-  if (result.dateAmbiguous || result.timestampSource === 'filename' || result.timestampSource === 'zip-entry') return 'results.status.approximateDate';
+  if (result.timeZoneAssumed || result.dateAmbiguous || result.timestampSource === 'filename' || result.timestampSource === 'zip-entry') return 'results.status.approximateDate';
   if (result.dateVerification === 'mtime-only') return 'results.status.modificationTime';
   if (result.dateVerification === 'verified') return 'results.status.dateUnverified';
   if (result.dateVerification === 'unverified') return 'results.status.dateUnverified';

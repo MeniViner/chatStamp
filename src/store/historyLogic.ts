@@ -1,4 +1,5 @@
 import type { CompletionSummary, ExportHistoryItem, ExtractedMediaFile, MediaTypeSelection, SaveFileResult } from '../types/media';
+import { isMessageDateVerified } from '../lib/dateEvidence';
 import { getSelectedSaveCandidates } from './selectionLogic';
 
 export function createExportHistoryItem(params: {
@@ -48,7 +49,7 @@ export function createExportHistoryItem(params: {
     folderTreeUri: params.folderTreeUri,
     allFilesHadTimestampsFixed: params.completion.saved > 0 && fixed >= params.completion.saved
       && params.completion.failed === 0 && cancelled === 0
-      && (params.completion.results === undefined || historyDatesVerified(params.completion.results)),
+      && historyDatesVerified(params.completion.results ?? []),
     savedFiles: params.completion.results
   };
 }
@@ -65,19 +66,23 @@ function historyId(fingerprint: string | undefined, workingDirectory: string | u
   return fingerprint ? `export-${fingerprint}` : `${timestamp.toISOString()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export function normalizeHistoryResult(result: SaveFileResult): SaveFileResult {
+  if (result.dateCorrectionVerified && !isMessageDateVerified(result)) result = { ...result, dateCorrectionVerified: false };
+  if (result.outcome) return result;
+  const insertedUri = result.insertedUri ?? result.scannedUri
+    ?? (result.outputPath?.startsWith('content://') ? result.outputPath : null);
+  return {
+    ...result,
+    insertedUri,
+    destinationKind: insertedUri?.startsWith('content://media/') ? 'media-store'
+      : insertedUri ? 'document-provider' : 'legacy-path',
+    outputOwnershipUnknown: result.ok && result.copied !== true,
+    outcome: result.failureReason === 'already-saved' ? 'skipped' : result.ok ? 'saved' : 'failed'
+  };
+}
+
 export function normalizeHistoryItem(item: ExportHistoryItem): ExportHistoryItem {
-  const savedFiles: ExportHistoryItem['savedFiles'] = item.savedFiles?.map((result) => {
-    if (result.outcome) return result;
-    const insertedUri = result.insertedUri ?? result.scannedUri
-      ?? (result.outputPath?.startsWith('content://') ? result.outputPath : null);
-    return {
-      ...result,
-      insertedUri,
-      destinationKind: insertedUri?.startsWith('content://media/') ? 'media-store'
-        : insertedUri ? 'document-provider' : 'legacy-path',
-      outcome: result.ok ? 'saved' : 'failed'
-    };
-  });
+  const savedFiles = item.savedFiles?.map(normalizeHistoryResult);
   const cancelled = savedFiles?.length ? savedFiles.filter((result) => result.outcome === 'cancelled').length
     : item.counts.cancelled;
   return {
@@ -85,7 +90,7 @@ export function normalizeHistoryItem(item: ExportHistoryItem): ExportHistoryItem
     counts: { ...item.counts, cancelled },
     outputDirectory: item.outputDirectory || item.outputFolderPath,
     allFilesHadTimestampsFixed: item.allFilesHadTimestampsFixed && item.counts.failed === 0 && cancelled === 0
-      && (savedFiles === undefined || historyDatesVerified(savedFiles)),
+      && historyDatesVerified(savedFiles ?? []),
     savedFiles
   };
 }
@@ -109,7 +114,14 @@ export function historyPresentation(item: ExportHistoryItem): {
 }
 
 export function historyDatesVerified(results: SaveFileResult[]): boolean {
-  return results.length > 0 && results.every((result) => result.ok && result.dateCorrectionVerified
-    && result.dateAmbiguous !== true && result.dateVerification !== 'unverified' && result.dateVerification !== 'mtime-only'
-    && result.verificationReason !== 'date-unavailable');
+  return results.length > 0 && results.every(isMessageDateVerified);
+}
+
+export function createdOutputPendingDeletion(row: SaveFileResult): boolean {
+  return row.ok && (row.outcome === 'saved' || (row.outcome === undefined && row.copied === true))
+    && row.failureReason !== 'already-saved' && !row.outputOwnershipUnknown && !row.outputDeleted;
+}
+
+export function outputAddress(row: SaveFileResult): string | undefined {
+  return row.insertedUri || row.scannedUri || row.outputPath || undefined;
 }

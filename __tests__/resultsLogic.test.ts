@@ -1,3 +1,4 @@
+import { verifiedMessageEvidence } from './fixtures/verifiedDate';
 import { describe, expect, it } from 'vitest';
 import {
   getResultRowKey,
@@ -15,7 +16,7 @@ describe('resultsLogic', () => {
       galleryMaySortByImportTime: true
     };
     const fixed: SaveFileResult = {
-      filename: 'good.jpg',
+      ...verifiedMessageEvidence(), filename: 'good.jpg',
       ok: true,
       filesystemTimestampFixed: true,
       mediaScannerCompleted: true,

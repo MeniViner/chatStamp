@@ -6,11 +6,20 @@ import {
 } from './whatsappDate';
 
 type ArchiveEntry = Pick<ExtractedMediaFile, 'id' | 'filename' | 'sourcePath'>;
-type ParseOptions = { timeZone?: string; previewLimit?: number };
+type ParseOptions = { timeZone?: string; previewLimit?: number; skippedPaths?: readonly string[] };
 
 export type ChatParseResult = {
   records: ChatMediaRecord[];
   skippedLines: string[];
+  senderCount: number;
+  attachmentReferences: number;
+  missingAttachmentReferences: number;
+  undatableAttachmentReferences: number;
+  ambiguousAttachmentReferences: number;
+  excludedAttachmentReferences: number;
+  omittedMediaMessages: number;
+  latestPrecision?: LocalChatTime['precision'];
+  latestAmbiguous?: boolean;
   dateOrder: DateOrder;
   timeZone: string;
   timeZoneAssumed: boolean;
@@ -51,11 +60,6 @@ export async function parseWhatsAppChatTextAsync(
   return result.value;
 }
 
-export function isWhatsAppMessageLine(line: string): boolean {
-  const header = parseHeader(normalizeChatText(line).trim());
-  return !!header && header.body.indexOf(':') > 0;
-}
-
 /** Date, time and remaining text of a WhatsApp message header line, after removing direction marks. */
 export function parseWhatsAppLineHeader(line: string): Readonly<Header> | undefined {
   return parseHeader(normalizeChatText(line).trim());
@@ -77,6 +81,67 @@ function parseHeader(line: string): Header | undefined {
   return undefined;
 }
 
+const omittedMedia = /^(?:<Media omitted>|<המדיה לא נכללה>|מדיה לא נכללה|(?:image|video|audio|sticker|GIF|document|Contact card) omitted)$/i;
+export function isOmittedMedia(body: string): boolean {
+  return omittedMedia.test(body.trim());
+}
+
+export function isDeletedMessage(body: string): boolean {
+  return /^(?:This message was deleted|You deleted this message)\.?$/i.test(body.trim());
+}
+
+/** Usually Android has no colons in its filenames. Allocate a lookup only for archives that do. */
+export function indexColonFilenames(files: readonly Pick<ArchiveEntry, 'filename' | 'sourcePath'>[]) {
+  if (!files.some((file) => (file.sourcePath ?? file.filename).includes(': '))) return undefined;
+  const names = new Set<string>();
+  let longest = 0;
+  for (const file of files) {
+    for (const key of [file.filename, file.sourcePath ?? file.filename]) {
+      names.add(normalizeArchivePath(key));
+      longest = Math.max(longest, key.length);
+    }
+  }
+  return { names, longest };
+}
+
+/** Split both views identically. Inside an iOS attachment tag colons belong to the tag. */
+export function splitMessageHeader(text: string, rawLine: string, colonFiles?: ReturnType<typeof indexColonFilenames>):
+  { sender: string; body: string; ambiguousHeader?: boolean } | undefined {
+  const first = text.indexOf(':');
+  if (first < 1) return undefined;
+  let separator = first;
+  let ambiguousHeader = false;
+  const tag = text.search(/<attached:\s*/i);
+  const androidSuffix = androidAttachment.exec(text);
+  if (tag >= 0 && iosAttachment.test(text.slice(tag))) {
+    const beforeTag = text.slice(0, tag).trimEnd();
+    if (beforeTag.endsWith(':')) separator = beforeTag.length - 1;
+  } else if (androidSuffix) {
+    const filenameEnd = androidSuffix.index;
+    const last = text.lastIndexOf(': ', filenameEnd);
+    if (last >= first) separator = last;
+    if (colonFiles && first < last) {
+      let matched: number | undefined;
+      for (let pos = last; pos >= first && filenameEnd - pos - 2 <= colonFiles.longest;
+        pos = text.lastIndexOf(': ', pos - 1)) {
+        if (!colonFiles.names.has(normalizeArchivePath(text.slice(pos + 1, filenameEnd)))) continue;
+        if (matched !== undefined) { ambiguousHeader = true; break; }
+        matched = pos;
+      }
+      separator = matched ?? separator;
+    }
+  }
+  const body = text.slice(separator + 1).trim();
+  const sender = text.slice(0, separator).trim();
+  // Bracketed iOS group notices prefix the notice with LRM. Tagged and omitted media remain messages.
+  const rawSeparator = rawLine.indexOf(': ');
+  if (normalizeChatText(rawLine).trimStart().startsWith('[') && rawSeparator >= 0 &&
+      rawLine[rawSeparator + 2] === '\u200e' && !attachedFileName(body) && !isOmittedMedia(body) && !isDeletedMessage(body)) {
+    return undefined;
+  }
+  return sender ? { sender, body, ambiguousHeader } : undefined;
+}
+
 function indexArchive(files: readonly ArchiveEntry[]) {
   const paths = new Map<string, ArchiveEntry | null>();
   const names = new Map<string, ArchiveEntry | null>();
@@ -86,38 +151,10 @@ function indexArchive(files: readonly ArchiveEntry[]) {
     paths.set(path, paths.has(path) ? null : file);
     names.set(name, names.has(name) ? null : file);
   }
-  return (body: string, allowBare: boolean): ArchiveEntry | undefined => {
-    const tagged = iosAttachment.exec(body)?.[1];
-    const suffix = androidAttachment.exec(body);
-    const name = tagged ?? (suffix ? body.slice(0, suffix.index) : allowBare ? body : '');
-    if (!name) return undefined;
+  return (name: string) => {
     const path = normalizeArchivePath(name);
-    return (path.includes('/') ? paths.get(path) : names.get(path)) ?? undefined;
+    return path.includes('/') ? paths.get(path) : names.get(path);
   };
-}
-
-function readMessage(group: Group, findFile: ReturnType<typeof indexArchive>) {
-  const line = group.header.body;
-  const firstColon = line.indexOf(':');
-  if (firstColon < 1) return undefined;
-
-  let separator = firstColon;
-  let file: ArchiveEntry | undefined;
-  for (let colon = firstColon; colon >= 0; colon = line.indexOf(':', colon + 1)) {
-    file = findFile(line.slice(colon + 1).trim(), true);
-    if (file) {
-      separator = colon;
-      break;
-    }
-  }
-
-  const sender = line.slice(0, separator).trim();
-  if (!sender) return undefined;
-  for (const continuation of group.continuation) {
-    file ??= findFile(continuation, false);
-  }
-  const body = [line.slice(separator + 1).trim(), ...group.continuation].join('\n').trim();
-  return { sender, body, file };
 }
 
 function* parseChat(text: string, files: readonly ArchiveEntry[], options: ParseOptions): Generator<void, ChatParseResult> {
@@ -136,7 +173,7 @@ function* parseChat(text: string, files: readonly ArchiveEntry[], options: Parse
       const local = readLocalChatTime(header.date, header.time);
       current = { header, local, rawLines: [rawLine], continuation: [] };
       groups.push(current);
-      if (local && header.body.indexOf(':') > 0) dateFields.push(local);
+      if (local && splitMessageHeader(header.body, rawLine)) dateFields.push(local);
     } else if (current) {
       current.rawLines.push(rawLine);
       current.continuation.push(line);
@@ -149,39 +186,67 @@ function* parseChat(text: string, files: readonly ArchiveEntry[], options: Parse
   const timeZone = options.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
   const resolveDate = createLocalDateResolver(timeZone);
   const findFile = indexArchive(files);
-  const matchedIds = new Set<string>();
-  const records: ChatMediaRecord[] = [];
+  const colonFiles = indexColonFilenames(files);
+  const counts = new Map<string, number>();
+  const senders = new Set<string>();
+  const excluded = new Set((options.skippedPaths ?? []).flatMap((path) => [normalizeArchivePath(path), normalizeFilename(path)]));
+  let attachmentReferences = 0, missingAttachmentReferences = 0, ambiguousAttachmentReferences = 0;
+  let excludedAttachmentReferences = 0, omittedMediaMessages = 0;
+  let latestPrecision: LocalChatTime['precision'] | undefined;
+  let latestAmbiguous: boolean | undefined;
+  const records: (ChatMediaRecord & { archiveEntryId: string })[] = [];
   const preview: ChatPreview = { messages: [], totalMessages: 0, truncated: false };
   let latestMessageDateIso: string | null = null;
   for (let index = 0; index < groups.length; index += 1) {
     if (index > 0 && index % linesPerSlice === 0) yield;
     const group = groups[index];
-    const message = readMessage(group, findFile);
+    const message = splitMessageHeader(group.header.body, group.rawLines[0], colonFiles);
+    if (!message) continue; // A timestamped system notice has no sender.
+    const body = [message.body, ...group.continuation].join('\n').trim();
+    const filesInMessage = new Map<string, ArchiveEntry>();
+    for (const line of [message.body, ...group.continuation]) {
+      const name = attachedFileName(line);
+      if (!name) continue;
+      attachmentReferences++;
+      const file = findFile(name);
+      const alsoExcluded = excluded.has(normalizeArchivePath(name));
+      if (message.ambiguousHeader || file === null || (file && alsoExcluded)) ambiguousAttachmentReferences++;
+      else if (file === undefined) {
+        if (alsoExcluded) excludedAttachmentReferences++;
+        else missingAttachmentReferences++;
+      } else {
+        counts.set(file.id, (counts.get(file.id) ?? 0) + 1);
+        filesInMessage.set(file.id, file);
+      }
+    }
+    if (isOmittedMedia(message.body)) omittedMediaMessages++;
     const local = group.local;
     const wallTime = local ? getWallTime(local, order) : undefined;
     const date = wallTime === undefined ? undefined : resolveDate(wallTime);
-    if (!message || !date || !local) {
+    if (!date || !local) {
       skippedLines.push(group.rawLines.join('\n'));
       continue;
     }
-    if (latestMessageDateIso === null || date.iso > latestMessageDateIso) latestMessageDateIso = date.iso;
+    const dateAmbiguous = date.ambiguous || (ambiguous && !local.yearFirst && local.parts[0] !== local.parts[1]);
+    if (latestMessageDateIso === null || date.iso > latestMessageDateIso) {
+      latestMessageDateIso = date.iso;
+      latestPrecision = local.precision;
+      latestAmbiguous = dateAmbiguous;
+    }
+    if (!message.ambiguousHeader) senders.add(message.sender);
     preview.totalMessages += 1;
-    if (preview.messages.length < (options.previewLimit ?? 160)) {
+    if (!message.ambiguousHeader && preview.messages.length < (options.previewLimit ?? 160)) {
       preview.messages.push({
         id: `${date.iso}:${index}`,
         sender: message.sender,
         messageDateIso: date.iso,
-        body: message.body
+        body
       });
     }
 
-    const file = message.file;
-    if (!file || matchedIds.has(file.id)) {
-      skippedLines.push(group.rawLines.join('\n'));
-      continue;
-    }
-    matchedIds.add(file.id);
-    records.push({
+    if (filesInMessage.size === 0) continue;
+    const rawLine = group.rawLines.join('\n');
+    for (const file of filesInMessage.values()) records.push({
       id: `${date.iso}:${file.id}`,
       archiveEntryId: file.id,
       messageIndex: index,
@@ -190,11 +255,19 @@ function* parseChat(text: string, files: readonly ArchiveEntry[], options: Parse
       sender: message.sender,
       messageDateIso: date.iso,
       datePrecision: local.precision,
-      dateAmbiguous: date.ambiguous || (ambiguous && !local.yearFirst && local.parts[0] !== local.parts[1]),
-      rawLine: group.rawLines.join('\n')
+      sourceClockText: group.header.date + ' ' + group.header.time,
+      dateAmbiguous,
+      rawLine
     });
   }
   preview.truncated = preview.messages.length < preview.totalMessages;
   if (preview.totalMessages === 0) preview.rawFallback = text.slice(0, 12_000);
-  return { records, skippedLines, dateOrder: order, timeZone, timeZoneAssumed: !options.timeZone, latestMessageDateIso, preview };
+  for (const count of counts.values()) if (count > 1) ambiguousAttachmentReferences += count;
+  const unique = records.filter((record) => counts.get(record.archiveEntryId) === 1);
+  const undatableAttachmentReferences = attachmentReferences - unique.length - missingAttachmentReferences
+    - ambiguousAttachmentReferences - excludedAttachmentReferences;
+  return { records: unique, undatableAttachmentReferences, skippedLines,
+    senderCount: senders.size, attachmentReferences, missingAttachmentReferences, ambiguousAttachmentReferences,
+    excludedAttachmentReferences, omittedMediaMessages, dateOrder: order, timeZone, timeZoneAssumed: !options.timeZone,
+    latestMessageDateIso, latestAmbiguous, latestPrecision, preview };
 }

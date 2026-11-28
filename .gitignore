@@ -13,3 +13,6 @@ modules/*/android/build/
 *.keystore
 .env
 .DS_Store
+
+# Local user exports supplied for manual verification
+/*.zip

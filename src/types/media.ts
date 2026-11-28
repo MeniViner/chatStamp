@@ -33,6 +33,7 @@ export type ChatMediaRecord = {
   sender: string;
   messageDateIso: string;
   rawLine: string;
+  sourceClockText?: string;
   archiveEntryId?: string;
   messageIndex?: number;
   datePrecision?: Exclude<DatePrecision, 'day'>;
@@ -59,9 +60,20 @@ export type ExtractedMediaFile = {
   timeZone?: string;
   timeZoneAssumed?: boolean;
   transcriptPreview?: ChatPreview;
+  sourceTranscriptPath?: string;
 };
 
 export type ImportSummary = {
+  parsedMessages?: number;
+  attachmentReferences?: number;
+  missingAttachmentReferences?: number;
+  ambiguousAttachmentReferences?: number;
+  excludedAttachmentReferences?: number;
+  undatableAttachmentReferences?: number;
+  omittedMediaMessages?: number;
+  filenameDates?: number;
+  archiveDates?: number;
+  undatedFiles?: number;
   chatRecords: number;
   skippedChatLines: number;
   extractedEntries: number;
@@ -148,6 +160,7 @@ export type AppSettings = {
   languagePreference: AppLanguagePreference;
   appearance: AppAppearance;
   useDynamicColors: boolean;
+  sourceTimeZone?: string;
   alwaysUseMessageDate: boolean;
   developerMode: boolean;
   showTechnicalLogs: boolean;
@@ -185,6 +198,9 @@ export type SaveFileResult = {
   ok: boolean;
   entryId?: string;
   outcome?: 'saved' | 'skipped' | 'failed' | 'cancelled';
+  outputDeleted?: boolean;
+  outputDeleteFailed?: boolean;
+  outputOwnershipUnknown?: boolean;
   dateVerification?: 'verified' | 'mtime-only' | 'unverified';
   targetTimestampMillis?: number | null;
   timestampSource?: DateSource | 'capture';
@@ -199,6 +215,17 @@ export type SaveFileResult = {
   outputPath?: string | null;
   displayName?: string | null;
   mediaType?: MediaType;
+  sourceDateIso?: string | null;
+  sourceDateKind?: DateSource;
+  sourceClockText?: string | null;
+  sourceTranscriptPath?: string | null;
+  sourceIsTranscript?: boolean;
+  reconciled?: boolean;
+  messageIndex?: number | null;
+  senderName?: string | null;
+  timeZone?: string | null;
+  timeZoneAssumed?: boolean;
+  datePrecision?: DatePrecision | null;
   originalTimestampMillis?: number;
   whatsAppDateIso?: string | null;
   dateAmbiguous?: boolean;
