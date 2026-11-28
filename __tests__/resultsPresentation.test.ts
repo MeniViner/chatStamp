@@ -89,10 +89,11 @@ describe('actual result row save/date facts', () => {
     }
   });
 
-  it('uses the app language for the actual row date instead of the host locale', async () => {
+  it('renders the row in the app language and the recorded source time zone', async () => {
     state.language = 'he'; const value = row('one');
     const renderer = await mount(React.createElement(ResultRow, { result: value }));
-    expect(text(renderer)).toContain(new Intl.DateTimeFormat('he', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value.targetTimestampMillis!)));
+    const sourceClock = new Intl.DateTimeFormat('he', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' });
+    expect(text(renderer)).toContain(sourceClock.format(new Date('2019-02-26T10:00:00Z')));
   });
 
   it('does not describe a skipped existing row as a newly saved file', async () => {
