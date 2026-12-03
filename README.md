@@ -2,6 +2,17 @@
 
 chatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
 
+## Screenshots
+
+These screenshots show a fictional Hebrew chat on an Android emulator. After saving the six selected photos, chatStamp reports which message dates it verified.
+
+<p align="center">
+  <a href="docs/screenshots/01-import.png"><img src="docs/screenshots/01-import.png" width="180" alt="Import screen with options to share from WhatsApp or choose a ZIP file"></a>
+  <a href="docs/screenshots/02-selection.png"><img src="docs/screenshots/02-selection.png" width="180" alt="Media picker with six landscape photos selected and the chat transcript unchecked"></a>
+  <a href="docs/screenshots/03-transcript.png"><img src="docs/screenshots/03-transcript.png" width="180" alt="Hebrew chat transcript with sender names, message times and attachment filenames"></a>
+  <a href="docs/screenshots/04-results.png"><img src="docs/screenshots/04-results.png" width="180" alt="Save results showing six photos saved and six message dates verified"></a>
+</p>
+
 ## Current source — 28 November 2026
 
 The audit corrections build on the merged 0.2.3/code 17 source. An attachment is attributed only when an explicit reference identifies it. Before saving, check the transcript, the source time zone and the counts of missing or unlinked media. History distinguishes files this operation created from duplicates and retains deletion receipts. See [verification](docs/VERIFICATION.md) and [remaining acceptance gaps](docs/KNOWN_RISKS.md) for the scope of testing. Play release status is recorded separately by version.
