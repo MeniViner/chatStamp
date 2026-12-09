@@ -53,14 +53,11 @@ empty save cannot acknowledge or clear that work.
 
 ## Destinations, duplicates and dates
 
-[`ScopedMediaSaver.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/ScopedMediaSaver.kt) and [`SaveDestinations.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/SaveDestinations.kt) write app-owned scoped MediaStore rows:
+[`ScopedMediaSaver.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/ScopedMediaSaver.kt) and [`SaveDestinations.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/SaveDestinations.kt) use the persisted read/write grants supplied by Android's system picker. The built-in destination accepts the top-level `chatStamp` directory in primary internal storage. The export layout selector can write a flat export or separate Photos, Videos, Audio, Stickers, Documents and Other subfolders inside it. The native receipt supplies the export parent and its grant to Results and History. A new layout or archive gets a numbered folder if the export name is already in use. The same archive, layout and destination reuse their established folder and duplicate records.
 
-- The built-in destination uses the Downloads collection for every file type under `Download/chatStamp/<conversation>`. Optional organization modes create subfolders under that export.
-- A chosen folder uses its persisted read/write tree grant and DocumentsContract/DocumentFile provider operations. It has provider-dependent timestamps and no universal Gallery-sorting guarantee.
+Existing history keeps the original output URIs. Re-exporting in the new destination writes new copies of files previously saved elsewhere. In-flight legacy options without a tree can still use the older app-owned Downloads destination. No All Files Access, broad storage/media-read permission or direct public-path write is required.
 
-Existing history keeps the original output URIs. Re-exporting to the built-in destination writes new copies of files that were previously saved under Pictures, Music or Documents. A previously saved, readable output in the current destination remains eligible for Skip existing.
-
-No All Files Access, broad external-storage/media-read permission or direct public-path write is required. MediaStore pending rows are published only after the copy; owned results are reopened/read back. Document formats may have a modification date without a Gallery capture date.
+Date verification reads supported embedded metadata independently. For the built-in tree, Android's equivalent MediaStore URI supplies an indexed date when the device's provider has indexed the file and exposes that date. A document provider controls file-system modification times and Gallery visibility.
 
 The Save tap captures ordered visible selected IDs and a copy of destination, duplicate handling, date preference, folder labels and notification text. Later UI/settings changes do not alter that requested save. New/missing settings default **Always use message date** to true; an explicit stored false remains false. When false, a readable existing capture date is preferred when there is a requested date; provenance remains distinct from the WhatsApp date.
 

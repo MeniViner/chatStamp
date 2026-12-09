@@ -39,6 +39,8 @@ internal abstract class SaveFolder(val label: String) {
   abstract fun publish(uri: Uri)
   open fun trySetModified(uri: Uri, target: Instant): Boolean = false
   val sharedMedia: Boolean get() = this is MediaStoreFolder
+  open val supportsIndexedDates: Boolean get() = sharedMedia
+  open fun indexedDateTaken(uri: Uri): Instant? = null
 
   fun existing(name: String): SavedItem? {
     val indexed = files ?: listFiles().associateByTo(mutableMapOf()) { it.name.lowercase(Locale.ROOT) }.also { files = it }
@@ -132,11 +134,21 @@ internal class MediaStoreFolder(
 }
 
 internal class DocumentFolder(
-  private val resolver: ContentResolver,
+  private val context: Context,
   private val tree: Uri,
   private val directory: DocumentFile,
   label: String
 ) : SaveFolder(label) {
+  private val resolver = context.contentResolver
+  override val supportsIndexedDates: Boolean get() = isChatStampRoot(tree)
+
+  override fun indexedDateTaken(uri: Uri): Instant? = runCatching {
+    val indexed = MediaStore.getMediaUri(context, uri) ?: return null
+    resolver.query(indexed, arrayOf(MediaColumns.DATE_TAKEN), null, null, null)?.use { cursor ->
+      if (cursor.moveToFirst()) cursor.optionalLong(0)?.takeIf { it > 0 }?.let(Instant::ofEpochMilli) else null
+    }
+  }.getOrNull()
+
   private val projection = arrayOf(
     DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE,
     DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_DOCUMENT_ID,

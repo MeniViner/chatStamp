@@ -201,6 +201,7 @@ export function PrimaryButton({
   children,
   icon,
   disabled,
+  loading,
   iconAfterLabel = false,
   onPress,
   style
@@ -208,6 +209,7 @@ export function PrimaryButton({
   children: React.ReactNode;
   icon?: string;
   disabled?: boolean;
+  loading?: boolean;
   /** Places a directional icon after the label, as in "Next →". */
   iconAfterLabel?: boolean;
   onPress?: () => void;
@@ -218,6 +220,7 @@ export function PrimaryButton({
       mode="contained"
       icon={icon}
       disabled={disabled}
+      loading={loading}
       onPress={onPress}
       style={[styles.fullButton, style]}
       contentStyle={[styles.primaryButtonContent, iconAfterLabel ? styles.iconAfterLabel : null]}
@@ -496,6 +499,8 @@ export function InfoBanner({ icon, title, body, tone = 'primary', onPress, child
 export function OptionChoiceCard({
   title,
   description,
+  icon,
+  children,
   selected,
   disabled,
   badge,
@@ -507,6 +512,8 @@ export function OptionChoiceCard({
 }: {
   title: string;
   description?: string;
+  icon?: IconName;
+  children?: React.ReactNode;
   selected: boolean;
   disabled?: boolean;
   badge?: string;
@@ -525,6 +532,7 @@ export function OptionChoiceCard({
     <ListItem
       title={title}
       description={description}
+      icon={icon}
       selected={selected}
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
@@ -537,6 +545,7 @@ export function OptionChoiceCard({
         <MaterialCommunityIcons name="check-circle" size={24} color={caution ? theme.colors.error : theme.colors.primary} importantForAccessibility="no" />
       ) : null}
     >
+      {children}
       {badge ? <View style={styles.badgeLine}><StatusBadge label={badge} selected={!selected} /></View> : null}
       {detail ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}

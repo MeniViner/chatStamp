@@ -2,6 +2,7 @@ import React from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { displayExportPath } from '../lib/outputOrganization';
 import { BottomSheet } from './BottomSheet';
 import { FilePathText, PrimaryButton, SecondaryButton, textStyles } from './AppUi';
 
@@ -54,7 +55,7 @@ export function FolderFallbackSheet({
             {t('results.copyFolderPath')}
           </SecondaryButton>
           <Text variant="labelLarge">{t('results.outputFolder')}</Text>
-          <FilePathText value={outputFolder} maxLines={3} />
+          <FilePathText value={displayExportPath(outputFolder)} maxLines={3} />
         </>
       ) : null}
       <Text variant="bodySmall" style={textStyles.start}>{helperText}</Text>

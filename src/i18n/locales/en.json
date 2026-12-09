@@ -200,7 +200,7 @@
       },
       "local": {
         "title": "Stays on your phone",
-        "body": "No account, upload or storage permission."
+        "body": "No account or uploads. You choose the folder where files are saved."
       },
       "choose": {
         "title": "You choose what to save",
@@ -226,8 +226,8 @@
     "change": "Change",
     "historyCleared": "History cleared.",
     "saveLocation": "Save Location",
-    "defaultAccurateFolder": "chatStamp folder in Downloads",
-    "defaultAccurateFolderBody": "Find each conversation’s exported files under Downloads → chatStamp.",
+    "defaultAccurateFolder": "chatStamp folder in internal storage",
+    "defaultAccurateFolderBody": "Choose chatStamp in Android’s file picker once. Each export gets a folder inside it.",
     "customFolder": "Save to another folder",
     "customFolderBody": "Use Android's folder picker to choose a different destination.",
     "chooseFolder": "Choose folder",
@@ -245,8 +245,8 @@
       },
       "by-type": {
         "title": "All people together, file types separated",
-        "body": "Media is grouped into folders like Media, Voice notes, Stickers, Documents, and Other.",
-        "example": "chatStamp/Example chat/Media"
+        "body": "Photos, videos, audio and documents go into separate folders.",
+        "example": "chatStamp/Example chat/Photos"
       },
       "by-sender": {
         "title": "Separate by sender, everything together per sender",
@@ -369,6 +369,18 @@
     "analyzeTitle": "Reading export",
     "savingTitle": "Saving"
   },
+  "exportLayout": {
+    "title": "Arrange your export",
+    "selected": "Selected files · {{count}}",
+    "together": "Everything in one folder",
+    "togetherBody": "Keep all selected files in the export folder.",
+    "grouped": "Separate by file type",
+    "groupedBody": "Create a subfolder for each selected type.",
+    "chooseFolder": "Choose chatStamp folder and save",
+    "save": "Save export",
+    "folderSetup": "In Internal storage, create or choose the chatStamp folder and allow access. This is a one-time setup.",
+    "folderFailed": "Could not use that folder. Choose chatStamp directly inside Internal storage and allow access."
+  },
   "results": {
     "title": "Results",
     "headlineNoneSaved": "No media was saved.",
@@ -415,8 +427,8 @@
     "retryRemainingFiles": "Save remaining files",
     "summaryCounts": "{{saved}} saved · {{verified}} dates verified · {{failed}} failed · {{cancelled}} cancelled",
     "alreadySavedCount": "{{count}} already in the folder",
-    "details": "Details",
-    "hideDetails": "Hide details",
+    "allFiles": "All files",
+    "showIssues": "Show issues only",
     "issues": "Files to check",
     "fileSaved": "File saved",
     "fileNotSaved": "File not saved",
@@ -529,7 +541,10 @@
     "stickers": "Stickers",
     "documents": "Documents",
     "other": "Other",
-    "export": "Export"
+    "export": "Export",
+    "photos": "Photos",
+    "videos": "Videos",
+    "audio": "Audio"
   },
   "whatsAppGuide": {
     "title": "Share from WhatsApp",

@@ -6,6 +6,7 @@ export const defaultSettings: AppSettings = {
   baseFolder: DEFAULT_OUTPUT_ROOT,
   useDefaultFolder: true,
   saveDestinationMode: 'default-accurate-folder',
+  defaultFolder: null,
   customFolder: null,
   customFolderTimestampSupport: null,
   outputOrganization: defaultOutputOrganization,

@@ -1,7 +1,6 @@
 import React from 'react';
 import { BackHandler, FlatList, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Snackbar, Text } from 'react-native-paper';
+import { Chip, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FolderFallbackSheet } from '../components/FolderFallbackSheet';
@@ -9,7 +8,7 @@ import { ShareOutputSheet } from '../components/ShareOutputSheet';
 import { ExpandableTechnicalDetails, FilePathText, InfoBanner, ListGroup, ListItem, MediaThumbnail, NavigationItem, PrimaryButton, SectionHeader, StatusBadge, surfaceRoles, textStyles } from '../components/AppUi';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { chooseZip, discardImport, retryCompletedCleanup, startSaving } from '../services/operationCoordinator';
+import { chooseZip, discardImport, retryCompletedCleanup, retrySaving } from '../services/operationCoordinator';
 import { openFolderBestEffort, openGalleryBestEffort, openSavedFileBestEffort, shouldShowOpenGallery } from '../native/androidIntents';
 import { useAppTheme } from '../theme/useAppTheme';
 import { FooterActions, WizardScreen } from './WizardScreen';
@@ -20,6 +19,7 @@ import { formatSourceDate } from '../lib/dateEvidence';
 import { DateEvidence } from '../components/DateEvidence';
 import { radius, spacing } from '../theme/designTokens';
 import { getSelectedSaveCandidates } from '../store/selectionLogic';
+import { displayExportPath, exportFolderIcons, exportFolderKind } from '../lib/outputOrganization';
 
 export function DoneScreen() {
   const { t } = useTranslation();
@@ -31,9 +31,10 @@ export function DoneScreen() {
   const selectedSenders = usePipelineStore((state) => state.selectedSenders);
   const selectedMediaTypes = usePipelineStore((state) => state.selectedMediaTypes);
   const selectedFileIds = usePipelineStore((state) => state.selectedFileIds);
-  const [details, setDetails] = React.useState(false), [restartOpen, setRestartOpen] = React.useState(false);
-  const [shareOpen, setShareOpen] = React.useState(false), [folderOpen, setFolderOpen] = React.useState(false);
+  const [issuesOnly, setIssuesOnly] = React.useState(false), [restartOpen, setRestartOpen] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false), [fallbackFolder, setFallbackFolder] = React.useState<string>();
   const [message, setMessage] = React.useState<string>();
+  const retryReserved = React.useRef(false);
   const results = React.useMemo(() => completion?.results ?? [], [completion?.results]);
   const facts = React.useMemo(() => completionPresentation(completion), [completion]);
   const alreadySaved = React.useMemo(() => results.filter((row) => row.outcome === 'skipped').length, [results]);
@@ -45,10 +46,24 @@ export function DoneScreen() {
     remainingIds.filter((id) => selectedFileIds.has(id))).length === remainingIds.length;
   const hasRemaining = Boolean((facts.cancelledCount || facts.failedCount) && completion && !completion.cacheCleared);
   const folder = completion?.outputDirectory ?? firstSaved?.outputPath?.replace(/[\\/][^\\/]+$/, '') ?? '';
+  const folderTarget = completion?.folderTreeUri
+    ? { treeUri: completion.folderTreeUri, persistedPermission: true }
+    : completion?.saveMethod === 'saf-custom-folder' ? customFolder : null;
+  const folderShortcuts = React.useMemo(() => {
+    const folders = new Map<string, keyof typeof exportFolderIcons>();
+    for (const row of results) {
+      if (row.ok && row.groupedByFileType && row.outputDirectory && row.exportDirectory === folder) {
+        folders.set(row.outputDirectory, exportFolderKind(row.mediaType));
+      }
+    }
+    return [...folders];
+  }, [folder, results]);
+  const fallbackFirstFile = fallbackFolder === folder ? firstSaved :
+    results.find((row) => row.ok && fallbackFolder && row.outputDirectory === fallbackFolder);
   const back = React.useCallback(() => {
-    if (details) setDetails(false); else setRestartOpen(true);
+    if (issuesOnly) setIssuesOnly(false); else setRestartOpen(true);
     return true;
-  }, [details]);
+  }, [issuesOnly]);
   React.useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', back);
     return () => listener.remove();
@@ -56,15 +71,18 @@ export function DoneScreen() {
   async function openGallery() {
     if (await openGalleryBestEffort(folder, results) === 'manual-fallback') setMessage(t('results.openGalleryFallback'));
   }
-  async function openFirstSaved() {
-    if (await openSavedFileBestEffort(firstSaved) === 'manual-fallback') setMessage(t('results.openSavedFileFallback'));
+  async function openFirstSaved(item = firstSaved) {
+    if (await openSavedFileBestEffort(item) === 'manual-fallback') setMessage(t('results.openSavedFileFallback'));
   }
-  async function openFolder() {
-    if (await openFolderBestEffort(folder, completion?.saveMethod === 'saf-custom-folder' ? customFolder : null, completion?.outputDirectory) === 'manual-fallback') setFolderOpen(true);
+  async function openFolder(path = folder) {
+    if (await openFolderBestEffort(path, folderTarget, path) === 'manual-fallback') setFallbackFolder(path);
   }
   async function retry() {
-    usePipelineStore.getState().prepareSave(remainingIds);
-    await startSaving();
+    if (retryReserved.current) return;
+    retryReserved.current = true;
+    try { await retrySaving(remainingIds); }
+    catch (error) { setMessage(t(errorMessageKey(pipelineErrorCode(error)))); }
+    finally { retryReserved.current = false; }
   }
   // The check mark means every file saved with a verified date; any date issue keeps the neutral style.
   const success = facts.failedCount === 0 && facts.cancelledCount === 0 && Boolean(firstSaved) && issues.length === 0;
@@ -73,7 +91,7 @@ export function DoneScreen() {
       body={t(facts.summaryKey, facts.summaryValues)}>
       {alreadySaved > 0 ? <Text variant="bodySmall" style={[textStyles.start, { color: success ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }]}>
         {t('results.alreadySavedCount', { count: alreadySaved })}</Text> : null}
-      {folder ? <FilePathText value={folder.replace(/^\/storage\/emulated\/\d+\//, '')} maxLines={3}
+      {folder ? <FilePathText value={displayExportPath(folder)} maxLines={3}
         style={success ? { color: theme.colors.onPrimaryContainer } : undefined} /> : null}
     </InfoBanner>
     {completion && !completion.cacheCleared && !facts.failedCount && !facts.cancelledCount ? <NavigationItem
@@ -85,23 +103,27 @@ export function DoneScreen() {
       {hasRemaining ? <NavigationItem icon="refresh" onPress={() => { if (canRetry) void retry(); else void chooseZip(); }}
         title={t(canRetry ? facts.cancelledCount > 0 ? 'results.retryRemainingFiles' : 'results.retryFailedFiles' : 'results.reimportRemainingFiles')}
         description={!canRetry ? t('results.reimportRequired') : undefined} /> : null}
-      <ListItem icon="format-list-bulleted" title={t(details ? 'results.hideDetails' : 'results.details')} onPress={() => setDetails((value) => !value)}
-        trailing={<MaterialCommunityIcons name={details ? 'chevron-up' : 'chevron-down'} size={24} color={theme.colors.onSurfaceVariant} />} />
+      {issues.length && issues.length < results.length ? <ListItem icon={issuesOnly ? 'format-list-bulleted' : 'alert-outline'}
+        title={t(issuesOnly ? 'results.allFiles' : 'results.showIssues')} onPress={() => setIssuesOnly((value) => !value)} /> : null}
     </ListGroup>
-    {!details && issues.length ? <SectionHeader icon="alert-outline" label={t('results.issues')} /> : null}
+    {folderShortcuts.length ? <View style={styles.folderShortcuts}>{folderShortcuts.map(([path, kind]) =>
+      <Chip key={path} icon={exportFolderIcons[kind]} style={styles.folderChip}
+        onPress={() => { void openFolder(path); }}>{path.substring(path.lastIndexOf('/') + 1)}</Chip>)}</View> : null}
+    {results.length ? <SectionHeader icon={issuesOnly ? 'alert-outline' : 'format-list-bulleted'}
+      label={t(issuesOnly ? 'results.issues' : 'results.allFiles')} /> : null}
   </View>;
   return <WizardScreen stage="results" title={t(facts.titleKey)} onBack={back}
     footer={<FooterActions>{firstSaved ? <PrimaryButton icon={folder ? 'folder-open-outline' : 'file-outline'} onPress={() => { void (folder ? openFolder() : openFirstSaved()); }}>
       {t(folder ? 'results.openFolder' : 'results.openFirstSavedItem')}
     </PrimaryButton> : <PrimaryButton onPress={() => setRestartOpen(true)}>{t('results.startOver')}</PrimaryButton>}</FooterActions>}>
-    <ResultDetailsList results={details ? results : issues} developerMode={developerMode} header={header} />
+    <ResultDetailsList results={issuesOnly ? issues : results} developerMode={developerMode} header={header} />
     <ConfirmDialog visible={restartOpen} title={t('results.startOverTitle')} body={t('results.startOverBody')}
       confirmLabel={t('results.startOver')} cancelLabel={t('common.cancel')}
       onDismiss={() => setRestartOpen(false)} onConfirm={() => { void discardImport().catch(() => setMessage(t('results.cleanupFailed'))); }} />
-    <FolderFallbackSheet visible={folderOpen} title={t('results.openFolder')} subtitle={t('results.openFolderFallbackTitle')}
-      helperText={t('results.openFolderFallback')} outputFolder={folder} canOpenFirstSavedItem={Boolean(firstSaved)}
-      onDismiss={() => setFolderOpen(false)} onOpenFirstSavedItem={() => { void openFirstSaved(); }}
-      onRetryOpenFolder={async () => { setFolderOpen(false); await openFolder(); }} onCopied={setMessage} />
+    <FolderFallbackSheet visible={Boolean(fallbackFolder)} title={t('results.openFolder')} subtitle={t('results.openFolderFallbackTitle')}
+      helperText={t('results.openFolderFallback')} outputFolder={fallbackFolder ?? folder} canOpenFirstSavedItem={Boolean(fallbackFirstFile)}
+      onDismiss={() => setFallbackFolder(undefined)} onOpenFirstSavedItem={() => { void openFirstSaved(fallbackFirstFile); }}
+      onRetryOpenFolder={async () => { setFallbackFolder(undefined); await openFolder(fallbackFolder); }} onCopied={setMessage} />
     <ShareOutputSheet visible={shareOpen} results={results} onDismiss={() => setShareOpen(false)} onError={setMessage} />
     <Snackbar visible={Boolean(message)} onDismiss={() => setMessage(undefined)}>{message}</Snackbar>
   </WizardScreen>;
@@ -162,6 +184,8 @@ export const ResultRow = React.memo(function ResultRow({ result, developerMode =
 });
 
 const styles = StyleSheet.create({ header: { gap: spacing.card, paddingBottom: spacing.gap },
+  folderShortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.smallGap },
+  folderChip: { minHeight: 44, justifyContent: 'center' },
   list: { paddingBottom: spacing.section }, rowGap: { height: spacing.segmentGap },
   row: { paddingHorizontal: spacing.compactInner, paddingTop: spacing.compactInner, paddingBottom: spacing.tinyGap, gap: spacing.smallGap },
   rowHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 }, badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

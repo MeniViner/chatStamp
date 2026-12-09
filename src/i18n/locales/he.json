@@ -200,7 +200,7 @@
       },
       "local": {
         "title": "הכול נשאר בטלפון",
-        "body": "ללא חשבון, העלאה לרשת או הרשאת אחסון."
+        "body": "בלי חשבון או העלאות. אתם בוחרים את תיקיית השמירה."
       },
       "choose": {
         "title": "אתם בוחרים מה לשמור",
@@ -226,8 +226,8 @@
     "change": "שינוי",
     "historyCleared": "היסטוריית הפעולות נוקתה בהצלחה.",
     "saveLocation": "יעד שמירה",
-    "defaultAccurateFolder": "תיקיית chatStamp בהורדות",
-    "defaultAccurateFolderBody": "הקבצים של כל שיחה נמצאים בתיקיית chatStamp שבתוך ההורדות.",
+    "defaultAccurateFolder": "תיקיית chatStamp באחסון הפנימי",
+    "defaultAccurateFolderBody": "בוחרים את chatStamp פעם אחת בחלון של Android. כל ייצוא מקבל תיקייה בתוכה.",
     "customFolder": "שמירה בתיקייה אחרת",
     "customFolderBody": "שימוש במנהל הקבצים של אנדרואיד לבחירת יעד שמירה חלופי.",
     "chooseFolder": "בחירת תיקייה",
@@ -245,8 +245,8 @@
       },
       "by-type": {
         "title": "חלוקה לפי סוגי קבצים",
-        "body": "המדיה תמוין לתיקיות ייעודיות: תמונות וסרטונים, הודעות קוליות, מדבקות, מסמכים וכו'.",
-        "example": "chatStamp/שיחת הדוגמה/מדיה"
+        "body": "התמונות, הסרטונים, השמע והמסמכים יישמרו בתיקיות נפרדות.",
+        "example": "chatStamp/שיחת הדוגמה/תמונות"
       },
       "by-sender": {
         "title": "חלוקה לפי שולחים",
@@ -369,6 +369,18 @@
     "analyzeTitle": "קריאת הייצוא",
     "savingTitle": "שומר מדיה"
   },
+  "exportLayout": {
+    "title": "איך לסדר את קובצי הייצוא?",
+    "selected": "קבצים שנבחרו · {{count}}",
+    "together": "הכול בתיקייה אחת",
+    "togetherBody": "כל הקבצים שנבחרו יישמרו יחד בתיקייה של הייצוא.",
+    "grouped": "חלוקה לפי סוג קובץ",
+    "groupedBody": "תיווצר תיקייה לכל סוג קובץ שנבחר.",
+    "chooseFolder": "בחירת תיקיית chatStamp ושמירה",
+    "save": "שמירת הייצוא",
+    "folderSetup": "באחסון הפנימי, צרו תיקייה בשם chatStamp או בחרו אותה ואשרו גישה. עושים זאת פעם אחת.",
+    "folderFailed": "לא הצלחנו להשתמש בתיקייה. בחרו את chatStamp ישירות באחסון הפנימי ואשרו גישה."
+  },
   "results": {
     "title": "תוצאות השמירה",
     "headlineNoneSaved": "לא נשמרו פריטי מדיה.",
@@ -415,8 +427,8 @@
     "retryRemainingFiles": "שמירת הקבצים שנותרו",
     "summaryCounts": "נשמרו {{saved}} · אומתו {{verified}} תאריכים · נכשלו {{failed}} · בוטלו {{cancelled}}",
     "alreadySavedCount": "כבר בתיקייה: {{count}}",
-    "details": "פרטים",
-    "hideDetails": "הסתרת פרטים",
+    "allFiles": "כל הקבצים",
+    "showIssues": "הצגת בעיות בלבד",
     "issues": "קבצים לבדיקה",
     "fileSaved": "הקובץ נשמר",
     "fileNotSaved": "הקובץ לא נשמר",
@@ -529,7 +541,10 @@
     "stickers": "מדבקות",
     "documents": "מסמכים",
     "other": "אחר",
-    "export": "ייצוא"
+    "export": "ייצוא",
+    "photos": "תמונות",
+    "videos": "סרטונים",
+    "audio": "שמע"
   },
   "whatsAppGuide": {
     "title": "שיתוף מ־WhatsApp",

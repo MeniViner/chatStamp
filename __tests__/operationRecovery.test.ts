@@ -11,6 +11,7 @@ const control = vi.hoisted(() => ({
   appListeners: new Set<(value: string) => void>(),
   snapshot: vi.fn(), consume: vi.fn(), cancel: vi.fn(), acknowledge: vi.fn(), cleanup: vi.fn(),
   releaseImport: vi.fn(), releaseSource: vi.fn(), extract: vi.fn(), save: vi.fn(),
+  folderAccess: vi.fn(), folderPicker: vi.fn(),
   parse: vi.fn<typeof import('../src/lib/chatParser').parseWhatsAppChatTextAsync>(),
   picker: vi.fn(), makeDirectory: vi.fn(), read: vi.fn(), addHistory: vi.fn(), updateSettings: vi.fn(),
   settings: {} as AppSettings
@@ -45,6 +46,7 @@ vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule
   getOperationSnapshotAsync: control.snapshot, consumePendingSharedZipAsync: control.consume,
   cancelOperationAsync: control.cancel, acknowledgeOperationAsync: control.acknowledge,
   cleanupStaleJobsAsync: control.cleanup, releaseImportAsync: control.releaseImport,
+  hasOutputFolderAccessAsync: control.folderAccess, openOutputFolderPickerAsync: control.folderPicker,
   releaseSourceAsync: control.releaseSource, extractSupportedZipEntriesAsync: control.extract, saveMediaAsync: control.save
 }) }));
 vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: Object.assign(
@@ -204,9 +206,13 @@ describe('actual runtime recovery, retry UI and asynchronous import ownership', 
     })) }));
     await coordinator.startSaving();
     expect(store.getState().completion).toMatchObject({ failed: 1, cacheCleared: false });
+    const folder = { treeUri: 'content://com.android.externalstorage.documents/tree/primary%3AchatStamp', persistedPermission: true };
+    control.folderPicker.mockResolvedValueOnce(folder);
     const renderer = await mountDone();
     await act(async () => { button(renderer, 'results.retryFailedFiles').props.onPress(); await flush(); });
     expect(control.save).toHaveBeenCalledTimes(2);
+    expect(control.folderPicker).toHaveBeenCalledExactlyOnceWith(true);
+    expect(control.save.mock.calls[1][1]).toMatchObject({ treeUri: folder.treeUri });
     expect(control.save.mock.calls[1][0]).toEqual([expect.objectContaining({ filename: 'photo.jpg', sourceUri: expect.stringContaining('/extracted/photo.jpg') })]);
     expect(store.getState().completion).toMatchObject({ saved: 1, failed: 0 });
   });

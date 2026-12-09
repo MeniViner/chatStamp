@@ -47,7 +47,7 @@ describe('settings and history helpers', () => {
 
   it('updates the built-in output root for existing default settings', () => {
     const legacy = '/storage/emulated/0/Pictures/chatStamp';
-    expect(mergeSettings({ baseFolder: legacy }).baseFolder).toBe('/storage/emulated/0/Download/chatStamp');
+    expect(mergeSettings({ baseFolder: legacy }).baseFolder).toBe('/storage/emulated/0/chatStamp');
     expect(mergeSettings({ baseFolder: legacy, useDefaultFolder: false }).baseFolder).toBe(legacy);
   });
 

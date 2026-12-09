@@ -958,3 +958,11 @@ New selected masters,exports,prompts,mechanical tool,asset checks and a concise 
 - Acceptance: every selected supported file in the mixed fixture has a terminal outcome, every successful output is readable and published in the exact destination, and a repeat preserves their IDs. Embedded, indexed, and Gallery date outcomes require independent verification. The owner's real exports and Play availability are separate checks.
 
 - Progress: the API 36 emulator saved 11 of 11 selected files in one folder, the system folder navigator opened that exact folder, and the rerun showed all 11 already there with identical MediaStore IDs. Source/build, JVM and connected checks passed. Physical real-export and Gallery-order acceptance remains open. See the dated verification entry for the executed scope.
+
+## Stage G2 follow-up — export layout and the top-level chatStamp folder
+
+- Goal: choose the layout before saving, show every selected file in Results, and open the export parent for either layout.
+- Use the Android folder picker once for the `chatStamp` directory directly inside primary internal storage. Persist only the selected directory grant. Keep earlier receipts addressable by their original URI.
+- Use a single named export folder by default. The grouped option creates separate type folders and displays icons in the layout sheet and Results. A name collision between distinct archive/layout profiles gets a numbered folder. Retry keeps the selected layout and checks destination access again.
+- Verify the picker on Android, both layouts, a duplicate run, the exact folder action, cold History, and independently observed dates. Physical devices, real WhatsApp input and Play delivery have separate acceptance gates.
+- Progress: the API 36 emulator passed one-time folder setup, both layouts with 11 of 11 files, exact grouping and folder reopen after navigating away, and a duplicate run that retained all original outputs. Physical and Play checks remain open.

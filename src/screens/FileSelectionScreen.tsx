@@ -6,7 +6,7 @@ import { usePipelineStore } from '../store/pipelineStore';
 import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { formatSourceDate } from '../lib/dateEvidence';
-import { outputChatName } from '../lib/outputOrganization';
+import { displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
 import { dayKeyAt, selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
 import { MediaSelectionList, SelectionFooter, type MediaCellItem } from '../components/MediaSelectionList';
@@ -14,8 +14,11 @@ import { MediaViewer, useSharedMediaAudio, useViewerVideoController } from '../c
 import { useMediaThumbnails } from '../components/useMediaThumbnails';
 import { PremiumBottomSheet } from '../components/BottomSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { captureSaveIntent, discardImport, startSaving } from '../services/operationCoordinator';
+import { authorizeExportDestination, captureSaveIntent, discardImport, startSaving } from '../services/operationCoordinator';
 import { PrimaryButton } from '../components/AppUi';
+import { ExportLayoutSheet } from '../components/ExportLayoutSheet';
+import { useSettingsStore } from '../store/settingsStore';
+import type { ExportLayout } from '../types/media';
 import { WizardScreen } from './WizardScreen';
 
 type Tab = 'all' | 'photos' | 'videos' | 'voice' | 'documents';
@@ -29,11 +32,18 @@ export function FileSelectionScreen() {
   const mediaFiles = usePipelineStore((state) => state.mediaFiles), selectedIds = usePipelineStore((state) => state.selectedFileIds);
   const active = usePipelineStore((state) => state.stage === 'selectFiles');
   const openOverlay = usePipelineStore((state) => state.openOverlayStage);
+  const settings = useSettingsStore((state) => state.settings);
   const zipName = usePipelineStore((state) => state.zipName), importSummary = usePipelineStore((state) => state.importSummary);
   const toggle = usePipelineStore((state) => state.toggleFile), setSelection = usePipelineStore((state) => state.setSelectedFiles);
   const [query, setQuery] = React.useState(''), [tab, setTab] = React.useState<Tab>('all');
   const [search, setSearch] = React.useState(false), [filters, setFilters] = React.useState(false), [discard, setDiscard] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
+  const [layoutOpen, setLayoutOpen] = React.useState(false);
+  const [layout, setLayout] = React.useState<ExportLayout>();
+  const [folderFailed, setFolderFailed] = React.useState(false);
+  const configuredLayout = settings.outputOrganization.mode;
+  const alternateLayout = configuredLayout === 'by-sender' || configuredLayout === 'by-sender-and-type' ? configuredLayout : undefined;
+  const needsFolder = settings.saveDestinationMode === 'default-accurate-folder' && !settings.defaultFolder;
   const [senders, setSenders] = React.useState<ReadonlySet<string> | null>(null);
   const [range, setRange] = React.useState({ from: '', to: '' });
   const [draftRange, setDraftRange] = React.useState(range);
@@ -43,6 +53,7 @@ export function FileSelectionScreen() {
   const saveGeneration = React.useRef(0), alive = React.useRef(true);
   const [startingSave, setStartingSave] = React.useState(false);
   const cancelPendingSave = React.useCallback(() => { saveGeneration.current++; saveReserved.current = false; setStartingSave(false); }, []);
+  const dismissLayout = React.useCallback(() => { cancelPendingSave(); setLayoutOpen(false); }, [cancelPendingSave]);
   React.useEffect(() => {
     const generation = saveGeneration;
     alive.current = true;
@@ -96,42 +107,59 @@ export function FileSelectionScreen() {
   }, [video]);
   const dismissViewer = React.useCallback(() => { pageGeneration.current++; current.current.audio.stop(); video.request(null); setCurrentId(null); }, [video]);
   React.useEffect(() => {
-    if (!active) { cancelPendingSave(); dismissViewer(); void current.current.audio.release().catch(() => undefined); }
-  }, [active, cancelPendingSave, dismissViewer]);
+    if (!active) { dismissLayout(); dismissViewer(); void current.current.audio.release().catch(() => undefined); }
+  }, [active, dismissLayout, dismissViewer]);
   const playAudio = React.useCallback((id: string) => {
     const p = current.current, item = p.visibleItems.find((entry) => entry.id === id); if (item) { video.request(null); p.audio.play(item); }
   }, [video]);
   const toggleAll = React.useCallback(() => {
     const p = current.current; setSelection(setIdsSelected(p.selectedIds, p.visibleIds, selectionState(p.selectedIds, p.visibleIds) !== 'all'));
   }, [setSelection]);
+  function showExportLayout() {
+    if (totals.selected === 0 || saveReserved.current) return;
+    Keyboard.dismiss();
+    setLayout(configuredLayout === 'by-type' ? 'by-file-type' : alternateLayout ? undefined : 'all-in-one');
+    setFolderFailed(false);
+    setLayoutOpen(true);
+  }
   const save = React.useCallback(() => {
     if (saveReserved.current) return;
     const p = current.current;
     const ids = [...selectedIdsInOrder(p.visibleIds, p.selectedIds)];
-    const intent = captureSaveIntent();
+    const intent = captureSaveIntent(layout);
     if (!ids.length || !intent) return;
     const request = ++saveGeneration.current;
     saveReserved.current = true; setStartingSave(true);
-    usePipelineStore.getState().prepareSave(ids);
-    p.audio.stop();
-    video.request(null);
-    void p.audio.release().then(() => {
-      if (alive.current && request === saveGeneration.current) return startSaving(intent);
-      return undefined;
-    }).catch((error: unknown) => {
+    setFolderFailed(false);
+    void (async () => {
+      let authorized;
+      try {
+        authorized = await authorizeExportDestination(intent, () => alive.current && request === saveGeneration.current);
+      } catch {
+        if (alive.current && request === saveGeneration.current) setFolderFailed(true);
+        return;
+      }
+      if (!authorized || !alive.current || request !== saveGeneration.current) return;
+      usePipelineStore.getState().prepareSave(ids);
+      setLayoutOpen(false);
+      p.audio.stop();
+      video.request(null);
+      await p.audio.release();
+      if (alive.current && request === saveGeneration.current) await startSaving(authorized);
+    })().catch((error: unknown) => {
       if (alive.current && request === saveGeneration.current) usePipelineStore.getState().setError(error);
     }).finally(() => { if (alive.current && request === saveGeneration.current) cancelPendingSave(); });
-  }, [cancelPendingSave, video]);
+  }, [cancelPendingSave, layout, video]);
   React.useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (currentId) dismissViewer(); else if (filters) setFilters(false); else if (search) setSearch(false); else { cancelPendingSave(); setDiscard(true); }
+      if (currentId) dismissViewer(); else if (layoutOpen) dismissLayout(); else if (filters) setFilters(false); else if (search) setSearch(false); else { cancelPendingSave(); setDiscard(true); }
       return true;
     }); return () => sub.remove();
-  }, [cancelPendingSave, currentId, dismissViewer, filters, search]);
+  }, [cancelPendingSave, currentId, dismissLayout, dismissViewer, filters, layoutOpen, search]);
   React.useEffect(() => { if (currentId && !visibleIds.includes(currentId)) dismissViewer(); }, [currentId, dismissViewer, visibleIds]);
   return <WizardScreen stage="selectFiles" titleMode="compact" title={zipName ? outputChatName(zipName) : t('outputFolders.importedChat')} onBack={() => { cancelPendingSave(); setDiscard(true); }}
     actions={<><IconButton icon="magnify" accessibilityLabel={t('picker.search')} onPress={() => setSearch((value) => !value)} /><IconButton icon="filter-variant" accessibilityLabel={t('picker.filters')} onPress={openFilters} /><IconButton icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => { cancelPendingSave(); Keyboard.dismiss(); openOverlay('settings'); }} /></>}
-    footer={<SelectionFooter {...totals} saving={startingSave} state={allState} onToggleAll={toggleAll} onSave={save} />}>
+    footer={<SelectionFooter {...totals} saving={startingSave} state={allState} onToggleAll={toggleAll} onSave={showExportLayout} />}>
     {search ? <Searchbar value={query} onChangeText={setQuery} placeholder={t('picker.search')} accessibilityLabel={t('picker.search')} autoFocus
       style={[styles.search, { backgroundColor: theme.colors.surfaceContainerHigh ?? theme.colors.surfaceVariant }]} /> : null}
     <ScrollView horizontal style={styles.tabs} contentContainerStyle={styles.tabContent} showsHorizontalScrollIndicator={false}>
@@ -168,6 +196,13 @@ export function FileSelectionScreen() {
       <View style={styles.senderChips}><Chip selected={newest} onPress={() => setNewest(true)}>{t('picker.newest')}</Chip><Chip selected={!newest} onPress={() => setNewest(false)}>{t('picker.oldest')}</Chip></View>
       <Button onPress={() => { setSenders(null); setDraftRange({ from: '', to: '' }); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
     </PremiumBottomSheet>
+    {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
+      settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : 'chatStamp'}/${
+      displayOutputChatName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
+      count={totals.selected} layout={layout} alternateLayout={alternateLayout}
+      categories={new Set(visibleItems.filter((item) => selectedIds.has(item.id)).map((item) => exportFolderKind(item.mediaType)))}
+      needsFolder={needsFolder} busy={startingSave} failed={folderFailed}
+      onSelect={setLayout} onDismiss={dismissLayout} onSave={save} /> : null}
     <PremiumBottomSheet visible={summaryOpen} title={t('picker.importSummary')} onDismiss={() => setSummaryOpen(false)} scrollable={false}>
       <FlatList data={importSummary?.skippedEntries ?? []} keyExtractor={(entry, index) => `${index}:${entry.sourcePath}`}
         ListHeaderComponent={importSummary ? <View style={styles.summary}>

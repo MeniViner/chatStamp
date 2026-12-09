@@ -1680,3 +1680,9 @@ The split default sent visuals to Pictures, audio to Music, and documents to Doc
 New default exports use one scoped Downloads folder under `Download/chatStamp/<conversation>`. MediaStore readback verifies ownership and the requested path before reporting success. Interrupted writes use the created URI and verify ownership during cleanup. Results shows the destination and the count of files already present, and opens the destination as its primary action. Existing output URIs and custom folder grants stay usable. Skip existing applies to records at the new target, including any earlier document already saved there.
 
 Try another way: the host lint run picked up generated files from a nested Claude checkout. The rerun excluded that checkout and passed from a fresh npm installation. The shell-simulated share lacked an effective file grant, so the emulator exercise used the regular Android ZIP picker. See the dated verification entry for runtime coverage.
+
+## 2026-12-09 — Stage G2 export layouts and the top-level chatStamp folder
+
+The owner clarified that opening one type's folder hid the other files and requested an export-time layout choice. The current flow shows Together and Separate by file type with category icons. It accepts the default top-level folder by an Android tree grant and lists all selected files in Results. The primary folder action targets the common parent. Results and History use the exact grant recorded with the operation.
+
+Distinct archive/layout profiles that would use an existing folder name receive a numbered sibling. Repeating the same archive and layout uses the existing profile. Retry retains its organization and validates folder access again. Earlier receipts keep their stored paths. See the verification entry for runtime scope.

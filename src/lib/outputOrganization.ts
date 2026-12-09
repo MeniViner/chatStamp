@@ -1,6 +1,26 @@
 import type { ExtractedMediaFile, MediaType, OutputOrganizationSettings } from '../types/media';
 
-export const DEFAULT_OUTPUT_ROOT = '/storage/emulated/0/Download/chatStamp';
+export const DEFAULT_OUTPUT_ROOT = '/storage/emulated/0/chatStamp';
+
+export const exportFolderIcons = {
+  photos: 'folder-image', videos: 'folder-play-outline', audio: 'folder-music-outline',
+  stickers: 'folder-star-outline', documents: 'folder-file-outline', other: 'folder-outline'
+} as const;
+
+export function exportFolderKind(mediaType?: MediaType): keyof typeof exportFolderIcons {
+  switch (mediaType) {
+    case 'photo': return 'photos';
+    case 'video': return 'videos';
+    case 'audio': case 'voice': return 'audio';
+    case 'sticker': case 'gif': return 'stickers';
+    case 'document': return 'documents';
+    default: return 'other';
+  }
+}
+
+export function displayExportPath(path: string): string {
+  return path.replace(/^(?:\/storage\/emulated\/\d+\/|primary\/)/, '');
+}
 
 export type OutputFolderLabels = Readonly<{
   importedChat: string;
@@ -11,11 +31,15 @@ export type OutputFolderLabels = Readonly<{
   documents: string;
   other: string;
   export: string;
+  photos: string;
+  videos: string;
+  audio: string;
 }>;
 
 export const legacyOutputFolderLabels: OutputFolderLabels = {
   importedChat: 'Imported Chat', unknownSender: 'Unknown sender', media: 'Media', voice: 'Voice notes',
-  stickers: 'Stickers', documents: 'Documents', other: 'Other', export: 'Export'
+  stickers: 'Stickers', documents: 'Documents', other: 'Other', export: 'Export',
+  photos: 'Photos', videos: 'Videos', audio: 'Audio'
 };
 
 export type OutputFolderTranslationKey = `outputFolders.${keyof OutputFolderLabels}`;
@@ -33,7 +57,10 @@ export function localizedOutputFolderLabels(translate: (key: OutputFolderTransla
     stickers: label('outputFolders.stickers', legacyOutputFolderLabels.stickers),
     documents: label('outputFolders.documents', legacyOutputFolderLabels.documents),
     other: label('outputFolders.other', legacyOutputFolderLabels.other),
-    export: label('outputFolders.export', legacyOutputFolderLabels.export)
+    export: label('outputFolders.export', legacyOutputFolderLabels.export),
+    photos: label('outputFolders.photos', legacyOutputFolderLabels.photos),
+    videos: label('outputFolders.videos', legacyOutputFolderLabels.videos),
+    audio: label('outputFolders.audio', legacyOutputFolderLabels.audio)
   };
 }
 

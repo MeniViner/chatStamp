@@ -24,7 +24,8 @@ internal class SaveRecords(
   canonicalChatName: String,
   requestedChatFolderName: String? = null,
   requestedLabels: OutputFolderLabels? = null,
-  private val syncDirectory: (Path) -> Unit = ::syncRecordDirectory
+  private val syncDirectory: (Path) -> Unit = ::syncRecordDirectory,
+  availableFolderName: (String) -> String = { it }
 ) {
   private val profile = directory.toPath().toAbsolutePath().resolve("$key.json")
   private val entries = profile.resolveSibling("$key.entries")
@@ -43,9 +44,11 @@ internal class SaveRecords(
     val data = readJson(profile)
     labels = if (data == null) (requestedLabels ?: OutputFolderLabels()).safe()
       else data.optJSONObject("folderLabels")?.let(OutputFolderLabels::fromJson) ?: OutputFolderLabels()
-    chatFolderName = if (data != null) cleanSegment(data.optString("chatFolderName", canonicalChatName))
-      else if (requestedChatFolderName == null) cleanSegment(canonicalChatName)
-      else cleanLabel(requestedChatFolderName, labels.importedChat)
+    chatFolderName = if (data != null) cleanSegment(data.optString("chatFolderName", canonicalChatName)) else {
+      val name = if (requestedChatFolderName == null) cleanSegment(canonicalChatName)
+        else cleanLabel(requestedChatFolderName, labels.importedChat)
+      if (timestampFolder) name else availableFolderName(name)
+    }
     folder = if (data?.has("folder") == true) data.getString("folder") else if (timestampFolder) {
       val now = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH-mm", Locale.ROOT))
       "${labels.export} $now-${key.take(8)}"
@@ -134,17 +137,21 @@ data class OutputFolderLabels(
   @Field val stickers: String = "Stickers",
   @Field val documents: String = "Documents",
   @Field val other: String = "Other",
-  @Field val export: String = "Export"
+  @Field val export: String = "Export",
+  @Field val photos: String = "Photos",
+  @Field val videos: String = "Videos",
+  @Field val audio: String = "Audio"
 ) : Record {
   internal fun safe(): OutputFolderLabels = OutputFolderLabels(
     cleanLabel(importedChat, "Imported Chat"), cleanLabel(unknownSender, "Unknown sender"),
     cleanLabel(media, "Media"), cleanLabel(voice, "Voice notes"), cleanLabel(stickers, "Stickers"),
-    cleanLabel(documents, "Documents"), cleanLabel(other, "Other"), cleanLabel(export, "Export")
+    cleanLabel(documents, "Documents"), cleanLabel(other, "Other"), cleanLabel(export, "Export"),
+    cleanLabel(photos, "Photos"), cleanLabel(videos, "Videos"), cleanLabel(audio, "Audio")
   )
 
   internal fun toJson(): JSONObject = JSONObject().put("importedChat", importedChat).put("unknownSender", unknownSender)
     .put("media", media).put("voice", voice).put("stickers", stickers).put("documents", documents)
-    .put("other", other).put("export", export)
+    .put("other", other).put("export", export).put("photos", photos).put("videos", videos).put("audio", audio)
 
   companion object {
     internal fun fromJson(value: JSONObject): OutputFolderLabels {
@@ -157,7 +164,10 @@ data class OutputFolderLabels(
         value.opt("stickers") as? String ?: defaults.stickers,
         value.opt("documents") as? String ?: defaults.documents,
         value.opt("other") as? String ?: defaults.other,
-        value.opt("export") as? String ?: defaults.export
+        value.opt("export") as? String ?: defaults.export,
+        value.opt("photos") as? String ?: defaults.photos,
+        value.opt("videos") as? String ?: defaults.videos,
+        value.opt("audio") as? String ?: defaults.audio
       ).safe()
     }
   }
@@ -167,6 +177,14 @@ internal fun relativeOutputFolder(
   item: ScopedSaveItem, mode: String, labels: OutputFolderLabels, structured: Boolean
 ): String {
   if (!structured) return item.relativeFolder.orEmpty().split('/').filter(String::isNotBlank).joinToString("/", transform = ::cleanSegment)
+  if (mode == "by-file-type") return when (item.mediaType) {
+    "photo" -> labels.photos
+    "video" -> labels.videos
+    "voice", "audio" -> labels.audio
+    "sticker", "gif" -> labels.stickers
+    "document" -> labels.documents
+    else -> labels.other
+  }
   val parts = mutableListOf<String>()
   if (mode == "by-sender" || mode == "by-sender-and-type") {
     parts.add(if (item.senderName == null) labels.unknownSender else cleanSegment(cleanLabel(item.senderName, labels.importedChat)))

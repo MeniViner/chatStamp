@@ -20,7 +20,7 @@ vi.mock('react-native', async () => {
       ...props.data.slice(0, props.initialNumToRender).map((item, index) => createElement(React.Fragment, { key: props.keyExtractor(item, index) }, props.renderItem({ item, index })))),
   };
 });
-vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar' }));
+vi.mock('react-native-paper', () => ({ Chip: 'Chip', Text: 'Text', Snackbar: 'Snackbar' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
 vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('../src/components/BottomSheet', () => ({ PremiumBottomSheet: 'PremiumBottomSheet' }));
@@ -125,25 +125,46 @@ describe('production Results details virtualization and Back', () => {
     expect(new Set(results.map((value, index) => list.props.keyExtractor(value, index))).size).toBe(count);
   });
 
-  it('shows issues by default; Details reveals all; Back closes Details before opening start-over confirmation', async () => {
+  it('shows all files by default and clears the issue filter on Back', async () => {
     const results = [row('good'), row('dateIssue', { dateCorrectionVerified: false, dateVerification: 'unverified' }), row('failed', { ok: false, outcome: 'failed' }), row('cancelled', { ok: false, outcome: 'cancelled' })];
     usePipelineStore.getState().setCompletion(completion(results));
     const renderer = await mount(React.createElement(DoneScreen));
     const ids = () => renderer.root.findByType(host('FlatList')).props.data.map((value: SaveFileResult) => value.entryId);
+    expect(ids()).toEqual(results.map((value) => value.entryId));
+    const toggle = () => renderer.root.findAllByType(host('Pressable')).find((node) =>
+      node.props.accessibilityLabel === 'results.showIssues' || node.props.accessibilityLabel === 'results.allFiles')!;
+    expect(toggle().props.accessibilityLabel).toBe('results.showIssues');
+    await act(async () => toggle().props.onPress());
     expect(ids()).toEqual(['dateIssue', 'failed', 'cancelled']);
-    const toggle = () => renderer.root.findAllByType(host('Pressable')).find((node) => node.props.accessibilityLabel === 'results.details' || node.props.accessibilityLabel === 'results.hideDetails')!;
-    expect(toggle().props.accessibilityLabel).toBe('results.details');
+    expect(toggle().props.accessibilityLabel).toBe('results.allFiles');
     expect(text(renderer)).toContain('results.issues');
-    await act(async () => toggle().props.onPress()); expect(ids()).toEqual(results.map((value) => value.entryId));
-    expect(toggle().props.accessibilityLabel).toBe('results.hideDetails');
-    expect(text(renderer)).not.toContain('results.issues');
     await act(async () => { expect([...state.listeners].reverse().some((listener) => listener())).toBe(true); });
-    expect(ids()).toEqual(['dateIssue', 'failed', 'cancelled']);
+    expect(ids()).toEqual(results.map((value) => value.entryId));
     expect(renderer.root.findByType(host('ConfirmDialog')).props.visible).toBe(false);
     await act(async () => { expect([...state.listeners].reverse().some((listener) => listener())).toBe(true); });
     expect(renderer.root.findByType(host('ConfirmDialog')).props.visible).toBe(true);
     await act(async () => renderer.root.findByType(host('ConfirmDialog')).props.onDismiss());
     expect(state.discard).not.toHaveBeenCalled(); expect(usePipelineStore.getState().completion?.results).toBe(results);
+  });
+
+  it('opens the parent for a grouped export and can also open its audio subfolder', async () => {
+    const outputDirectory = 'primary/chatStamp/Synthetic';
+    const folderTreeUri = 'content://com.android.externalstorage.documents/tree/primary%3AchatStamp';
+    const results = [
+      row('one', { exportDirectory: outputDirectory, outputDirectory: `${outputDirectory}/Photos`, groupedByFileType: true }),
+      row('two', { mediaType: 'audio', exportDirectory: outputDirectory, outputDirectory: `${outputDirectory}/Audio`, groupedByFileType: true }),
+    ];
+    usePipelineStore.getState().setCompletion({ ...completion(results), outputDirectory, folderTreeUri, saveMethod: 'saf-custom-folder' });
+    const renderer = await mount(React.createElement(DoneScreen));
+    const target = { treeUri: folderTreeUri, persistedPermission: true };
+    const primary = renderer.root.findByType(host('PrimaryButton'));
+    await act(async () => primary.props.onPress());
+    expect(state.openFolder).toHaveBeenCalledWith(outputDirectory, target, outputDirectory);
+    const audio = renderer.root.findAllByType(host('Chip')).find((node) => node.props.children === 'Audio')!;
+    expect(audio.props.icon).toBe('folder-music-outline');
+    await act(async () => audio.props.onPress());
+    expect(state.openFolder).toHaveBeenLastCalledWith(`${outputDirectory}/Audio`, target, `${outputDirectory}/Audio`);
+    expect(renderer.root.findByType(host('FlatList')).props.data).toEqual(results);
   });
 
   it('shows the 4 saved and 20 cancelled summary and opens the export folder from the primary action', async () => {
@@ -211,11 +232,11 @@ describe('per-file date evidence', () => {
     }
   });
 
-  it('reports a filename-only item in the default exceptions even with successful index and metadata readback', async () => {
+  it('reports a filename-only item in the default file list even with successful index and metadata readback', async () => {
     usePipelineStore.setState({ completion: completion([row('fallback', { timestampSource: 'filename', sourceDateKind: 'filename',
       datePrecision: 'day', dateCorrectionVerified: false })]) });
     const renderer = await mount(React.createElement(DoneScreen));
-    expect(text(renderer)).toContain('results.issues');
+    expect(text(renderer)).toContain('results.allFiles');
     expect(text(renderer)).toContain('fallback.jpg');
     expect(text(renderer)).toContain('results.dateNotVerified');
   });

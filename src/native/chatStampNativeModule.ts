@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import type { DatePrecision, DateSource, DuplicateHandlingMode, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
+import type { DatePrecision, DateSource, DuplicateHandlingMode, ExportLayout, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
 import type { OperationProgress } from '../lib/operationProgress';
 import type { PipelineErrorCode } from '../lib/pipelineErrors';
 import type { OutputFolderLabels } from '../lib/outputOrganization';
@@ -64,7 +64,7 @@ export type ScopedSaveOptions = {
   treeUri?: string;
   duplicateHandling: DuplicateHandlingMode;
   timestampFolder: boolean;
-  organizationMode: OutputOrganizationMode;
+  organizationMode: OutputOrganizationMode | ExportLayout;
   alwaysUseMessageDate: boolean;
   folderLabels?: OutputFolderLabels;
   chatFolderName?: string;
@@ -78,6 +78,7 @@ type NativeSavedMediaFileResult = Omit<SaveFileResult, 'dateCorrectionVerified' 
 
 export type NativeSaveMediaResult = {
   mode: 'scoped-media-store' | 'saf-custom-folder';
+  folderTreeUri?: string | null;
   results: NativeSavedMediaFileResult[];
 };
 
@@ -142,7 +143,8 @@ type ChatStampNativeModule = {
   addListener(event: 'onImportProgress' | 'onSaveProgress', listener: (progress: OperationProgress) => void): { remove: () => void };
   addListener(event: 'onSharedZip', listener: () => void): { remove: () => void };
   saveMediaAsync: (items: NativeSaveMediaItem[], options: ScopedSaveOptions) => Promise<NativeSaveMediaResult>;
-  openOutputFolderPickerAsync: () => Promise<PickedFolderResult | null>;
+  openOutputFolderPickerAsync: (chatStampRoot: boolean) => Promise<PickedFolderResult | null>;
+  hasOutputFolderAccessAsync: (treeUri: string) => Promise<boolean>;
   openFolderTargetAsync: (target: {
     treeUri?: string | null;
     documentUri?: string | null;

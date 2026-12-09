@@ -72,6 +72,7 @@ internal fun launchSaveWorker(
         .put("failureCode", error.code).put("failureReason", error.message), item))
     }
     return mapOf("mode" to if (settings.treeUri == null) "scoped-media-store" else "saf-custom-folder",
+      "folderTreeUri" to settings.treeUri,
       "results" to completed + rest)
   }
 
