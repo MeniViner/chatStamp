@@ -1,6 +1,6 @@
 # Android verification
 
-The helpers use Python 3.10+, FFmpeg, FFprobe, and Android SDK platform-tools. Set `ANDROID_HOME` for ADB discovery. Set `ANDROID_SERIAL` when several devices are connected. Choose a fresh `CHATSTAMP_QA_RUN_ID` for each run. The default is `fixture`, and generated files go under `dist/android-verification/<run-id>/`. Use `CHATSTAMP_QA_MEDIA_ROOT` to query a run under Pictures, DCIM, or Movies.
+The helpers use Python 3.10+, FFmpeg, FFprobe, and Android SDK platform-tools. Set `ANDROID_HOME` for ADB discovery. Set `ANDROID_SERIAL` when several devices are connected. Choose a fresh `CHATSTAMP_QA_RUN_ID` for each run. The default is `fixture`, and generated files go under `dist/android-verification/<run-id>/`. App outputs default to Download. Use `CHATSTAMP_QA_MEDIA_ROOT` for earlier candidates that wrote under Pictures, DCIM, or Movies.
 
 Build a standalone debug APK from the repository root.
 
@@ -92,7 +92,7 @@ python scripts/android-verification/fixtures.py --skip-large --gallery-five
 python scripts/android-verification/device.py prepare mixed
 ```
 
-In Settings, enable Always use message date and keep the default Android media folders. Choose the generated mixed ZIP through the Android picker and save all five media attachments. In Results, check the date outcomes and the Open in Gallery action. Verify the actual file timestamps and indexed values.
+In Settings, enable Always use message date and keep the default chatStamp folder. Choose the generated mixed ZIP through the Android picker and save all five media attachments. In Results, check the date outcomes, Open folder and Open in Gallery actions. Verify the actual file timestamps and indexed values.
 
 ```powershell
 python scripts/android-verification/media-evidence.py --assert-gallery-five

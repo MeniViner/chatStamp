@@ -948,3 +948,13 @@ New selected masters,exports,prompts,mechanical tool,asset checks and a concise 
 - Decisions: admit only unambiguous marked attachments; keep legacy counts but require independent evidence to attest a message date; retain an operation-specific deletion receipt. A second viable transcript requires user selection.
 - Verification: exercise both regression fixtures and isolated Android QA, compare the named image with external EXIF, MediaStore and Google Photos, interrupt cleanup and deletion, then reopen history with a granted and subsequently revoked provider URI. See the dated verification entry.
 - Field acceptance remains open for a real WhatsApp export on a physical device, the user's Gallery ordering, accessibility/large archive coverage and Play delivery of the corrected binary.
+
+## Stage G2 follow-up — unified default export · 2026-12-09
+
+- Goal: a default save places the selected supported attachments and transcript in one user-visible conversation folder.
+- Initial finding: the old saver chose separate Android roots by file type. Results picked one path and its prominent action opened a single media item. The unfiltered selection initializes every supported file as selected. The two reported exports were unavailable for inspection.
+- Decision: use scoped Downloads for `Download/chatStamp/<conversation>`, keep custom provider grants and existing receipt URIs, and open the destination from Results. Keep the existing archive profile and deduplicate against the actual destination.
+- Milestones: validate mixed saves, partial failures, duplicate readback, settings upgrade, and the primary Results action. Run full smoke, Android artifact policy checks, and an isolated physical synthetic export with the default settings.
+- Acceptance: every selected supported file in the mixed fixture has a terminal outcome, every successful output is readable and published in the exact destination, and a repeat preserves their IDs. Embedded, indexed, and Gallery date outcomes require independent verification. The owner's real exports and Play availability are separate checks.
+
+- Progress: the API 36 emulator saved 11 of 11 selected files in one folder, the system folder navigator opened that exact folder, and the rerun showed all 11 already there with identical MediaStore IDs. Source/build, JVM and connected checks passed. Physical real-export and Gallery-order acceptance remains open. See the dated verification entry for the executed scope.

@@ -1,6 +1,6 @@
 import type { ExtractedMediaFile, MediaType, OutputOrganizationSettings } from '../types/media';
 
-export const DEFAULT_GALLERY_ROOT = '/storage/emulated/0/Pictures/chatStamp';
+export const DEFAULT_OUTPUT_ROOT = '/storage/emulated/0/Download/chatStamp';
 
 export type OutputFolderLabels = Readonly<{
   importedChat: string;

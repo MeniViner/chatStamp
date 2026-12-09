@@ -55,10 +55,10 @@ empty save cannot acknowledge or clear that work.
 
 [`ScopedMediaSaver.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/ScopedMediaSaver.kt) and [`SaveDestinations.kt`](../modules/chatstamp-native/android/src/main/java/com/chatstamp/nativebridge/SaveDestinations.kt) write app-owned scoped MediaStore rows:
 
-- Images, GIFs/stickers and videos use their image/video collections under `Pictures/chatStamp`.
-- Audio/voice uses the audio collection under `Music/chatStamp`.
-- Documents use the Files collection under `Documents/chatStamp`, falling back to Downloads when the default document destination is rejected.
+- The built-in destination uses the Downloads collection for every file type under `Download/chatStamp/<conversation>`. Optional organization modes create subfolders under that export.
 - A chosen folder uses its persisted read/write tree grant and DocumentsContract/DocumentFile provider operations. It has provider-dependent timestamps and no universal Gallery-sorting guarantee.
+
+Existing history keeps the original output URIs. Re-exporting to the built-in destination writes new copies of files that were previously saved under Pictures, Music or Documents. A previously saved, readable output in the current destination remains eligible for Skip existing.
 
 No All Files Access, broad external-storage/media-read permission or direct public-path write is required. MediaStore pending rows are published only after the copy; owned results are reopened/read back. Document formats may have a modification date without a Gallery capture date.
 

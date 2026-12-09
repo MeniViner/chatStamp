@@ -45,6 +45,12 @@ describe('settings and history helpers', () => {
     expect(defaultSettings.developerMode).toBe(false);
   });
 
+  it('updates the built-in output root for existing default settings', () => {
+    const legacy = '/storage/emulated/0/Pictures/chatStamp';
+    expect(mergeSettings({ baseFolder: legacy }).baseFolder).toBe('/storage/emulated/0/Download/chatStamp');
+    expect(mergeSettings({ baseFolder: legacy, useDefaultFolder: false }).baseFolder).toBe(legacy);
+  });
+
   it('maps legacy organization flags to the new explicit modes', () => {
     expect(
       mergeSettings({ outputOrganization: { includeSenderNameInFolders: true, groupByTypeMode: 'everything-separate-by-type' } as never }).outputOrganization.mode

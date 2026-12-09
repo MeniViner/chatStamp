@@ -1,9 +1,16 @@
 package com.chatstamp.nativebridge
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.provider.BaseColumns
+import android.provider.MediaStore
+import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -17,10 +24,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import java.security.MessageDigest
 
 class ScopedMediaSaverTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -116,6 +123,114 @@ class ScopedMediaSaverTest {
     assertArrayEquals(file.readBytes(), read(replacement))
     assertArrayEquals(oldBytes, read(old))
   }
+
+  @Test fun savesEveryMixedSelectionInOneDownloadsFolderAndSkipsTheSameUrisOnRerun() = runBlocking {
+    val photo = File(cache, "photo.jpg")
+    val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+    try {
+      bitmap.eraseColor(Color.BLUE)
+      photo.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+    } finally {
+      bitmap.recycle()
+    }
+    val video = File(cache, "video.mp4")
+    instrumentation.context.assets.open("dated-video.mp4").use { input ->
+      video.outputStream().use { input.copyTo(it) }
+    }
+    val audio = File(cache, "audio.mp3").apply { writeBytes(silentMp3()) }
+    val document = File(cache, "contact.vcf").apply {
+      writeText("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Test Contact\r\nEND:VCARD\r\n")
+    }
+    val transcript = File(cache, "_chat.txt").apply { writeText("15/02/2019, 10:30 - Test: Export") }
+    val inputs = listOf(
+      item(photo.name, photo, "photo", "image/jpeg", winter),
+      item(video.name, video, "video", "video/mp4", summer),
+      item(audio.name, audio, "audio", "audio/mpeg", winter),
+      item(document.name, document, "document", "text/x-vcard", null),
+      item(transcript.name, transcript, "document", "text/plain", null).copy(sourceIsTranscript = true)
+    )
+    val options = archive().copy(organizationMode = "all-in-one", alwaysUseMessageDate = true,
+      folderLabels = OutputFolderLabels())
+    val output = save(inputs, options)
+    val relative = "${Environment.DIRECTORY_DOWNLOADS}/chatStamp/$chat/"
+    val expectedDirectory = "${Environment.getExternalStorageDirectory().absolutePath}/${relative.trimEnd('/')}"
+    assertEquals(inputs.map { it.entryId }, output.map { it["entryId"] })
+    assertTrue(output.all { it["outcome"] == "saved" })
+    assertTrue(output.all { it["outputDirectory"] == expectedDirectory })
+    assertEquals(inputs.size, output.map { it["insertedUri"] }.toSet().size)
+    assertExif(output[0], "2019:02:15 10:30:00", "+02:00")
+    val movieUri = Uri.parse(output[1]["insertedUri"] as String)
+    requireNotNull(context.contentResolver.openFileDescriptor(movieUri, "r")).use { descriptor ->
+      MediaMetadataRetriever().use { retriever ->
+        retriever.setDataSource(descriptor.fileDescriptor)
+        assertEquals(summer, MediaTimestamps.readVideo(retriever))
+      }
+    }
+    assertArrayEquals(audio.readBytes(), read(output[2]))
+    assertArrayEquals(document.readBytes(), read(output[3]))
+    assertArrayEquals(transcript.readBytes(), read(output[4]))
+    assertEquals(true, output[4]["sourceIsTranscript"])
+    for (row in output.takeLast(2)) {
+      assertEquals("unverified", row["dateVerification"])
+      assertEquals("date-unavailable", row["verificationReason"])
+      assertNull(row["targetTimestampMillis"])
+    }
+    val stored = storedRows()
+    assertEquals(inputs.size, stored.size)
+    assertEquals(inputs.map { it.filename }.toSet(), stored.map { it.name }.toSet())
+    assertTrue(stored.all { it.relativePath == relative && !it.pending })
+    for (row in output.take(2).filter { it["dateVerification"] == "verified" }) {
+      assertEquals((row["targetTimestampMillis"] as Number).toLong(), stored.single { it.name == row["filename"] }.taken)
+    }
+
+    val rerun = save(inputs, options)
+    assertEquals(output.map { it["insertedUri"] }, rerun.map { it["insertedUri"] })
+    assertTrue(rerun.all { it["outcome"] == "skipped" })
+    val afterRerun = storedRows()
+    assertEquals(stored.map { it.id }.toSet(), afterRerun.map { it.id }.toSet())
+    assertTrue(afterRerun.all { it.relativePath == relative && !it.pending })
+  }
+
+  @Test fun aMissingSourceGetsAFailureReceiptWithoutDroppingSubsequentFiles() = runBlocking {
+    val first = File(cache, "first.txt").apply { writeText("First document") }
+    val missing = File(cache, "missing.txt")
+    val last = File(cache, "last.txt").apply { writeText("Last document") }
+    val inputs = listOf(first, missing, last).map { item(it.name, it, "document", "text/plain", null) }
+    val output = save(inputs, archive().copy(organizationMode = "all-in-one"))
+    assertEquals(inputs.map { it.entryId }, output.map { it["entryId"] })
+    assertEquals(listOf("saved", "failed", "saved"), output.map { it["outcome"] })
+    assertNotNull(output[1]["failureCode"])
+    assertNull(output[1]["insertedUri"])
+    assertEquals(setOf(first.name, last.name), storedRows().map { it.name }.toSet())
+    assertArrayEquals(last.readBytes(), read(output[2]))
+  }
+
+  private data class StoredRow(val id: Long, val name: String, val relativePath: String, val pending: Boolean, val taken: Long)
+
+  private fun storedRows(): List<StoredRow> {
+    val columns = arrayOf(BaseColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH,
+      MediaStore.MediaColumns.IS_PENDING, MediaStore.MediaColumns.DATE_TAKEN)
+    val args = Bundle().apply {
+      putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+      putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "relative_path LIKE ? AND owner_package_name=?")
+      putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/chatStamp/$chat/%", context.packageName))
+    }
+    val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    return requireNotNull(context.contentResolver.query(collection, columns, args, null)).use { cursor ->
+      buildList {
+        while (cursor.moveToNext()) {
+          add(StoredRow(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3) != 0, cursor.getLong(4)))
+        }
+      }
+    }
+  }
+
+  private fun silentMp3(): ByteArray = Base64.decode(
+    "/+MYxAAAAANIAAAAAExBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+      "/+MYxDsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV" +
+      "/+MYxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+    Base64.DEFAULT
+  )
 
   private fun archive(): ScopedSaveOptions {
     val fingerprint = MessageDigest.getInstance("SHA-256").digest(chat.toByteArray()).joinToString("") { "%02x".format(it) }

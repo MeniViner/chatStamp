@@ -3,6 +3,7 @@ package com.chatstamp.nativebridge
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
@@ -58,13 +59,7 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
           val result = try {
             val relative = relativeOutputFolder(item, options.organizationMode, records.labels, options.folderLabels != null)
             val folder = listOf(root, relative).filter(String::isNotEmpty).joinToString("/")
-            val target = destination.forItem(item.mediaType, folder)
-            try {
-              saveOne(item, options, records, target, archiveFingerprint)
-            } catch (error: DestinationRejected) {
-              if (tree != null || item.mediaType != "document") throw error
-              saveOne(item, options, records, destination.forDownload(folder), archiveFingerprint)
-            }
+            saveOne(item, options, records, destination.forPath(folder), archiveFingerprint)
           } catch (cancelled: CancellationException) {
             throw cancelled
           } catch (error: Exception) {
@@ -166,7 +161,7 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
         return completedResult
       }
       if (!published) withContext(NonCancellable) {
-        val clean = uri?.let { runCatching { folder.delete(it) }.getOrDefault(false) } ?: true
+        val clean = uri?.let { runCatching { folder.discardCreated(it) }.getOrDefault(false) } ?: true
         if (clean) records.updateWriting(key, null)
         else throw OperationFailure("IO_ERROR", "The interrupted destination could not be removed.", cause = error)
       }
@@ -200,6 +195,8 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     if (row != null) {
       check(folder.delete(row.uri)) { "Could not remove an interrupted copy" }
       folder.forget(row)
+    } else if (uri != null && folder.sharedMedia) {
+      check(folder.discardCreated(uri)) { "Could not remove an interrupted copy" }
     }
     records.updateWriting(key, null)
     return null
@@ -218,8 +215,9 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
       }
       if (attempt < 12) delay(200)
     }
-    check((row == null || (!row.pending && (row.size == size || row.size < 0))) && canRead(uri)) {
-      "The saved file could not be reopened"
+    val destinationVerified = row?.let { !it.pending && (it.size == size || it.size < 0) } ?: !folder.sharedMedia
+    check(destinationVerified && canRead(uri)) {
+      "The saved file could not be verified at its destination"
     }
     val format = MediaTimestamps.format(item.mimeType)
     val embedded = if (instant == null) null else readEmbedded(uri, format, zone, choice.source != "capture")
@@ -360,27 +358,14 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
 private class SaveFolders(private val context: Context, private val tree: Uri?) {
   private val folders = mutableMapOf<String, SaveFolder>()
   private val directories = mutableMapOf<String, DocumentFile>()
-  private val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-
-  fun forItem(type: String, relative: String): SaveFolder {
-    if (tree != null) return folders.getOrPut("tree/$relative") {
-      val document = directory(relative)
+  fun forPath(relative: String): SaveFolder = folders.getOrPut(relative) {
+    if (tree == null) {
+      val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+      MediaStoreFolder(context, collection, "${Environment.DIRECTORY_DOWNLOADS}/chatStamp/$relative/")
+    } else {
       val rootLabel = DocumentsContract.getTreeDocumentId(tree).replace(':', '/')
-      DocumentFolder(context.contentResolver, tree, document, "$rootLabel/$relative")
+      DocumentFolder(context.contentResolver, tree, directory(relative), "$rootLabel/$relative")
     }
-    return when (type) {
-      "photo", "sticker", "gif" -> mediaFolder(MediaStore.Images.Media.getContentUri(volume), "Pictures", relative)
-      "video" -> mediaFolder(MediaStore.Video.Media.getContentUri(volume), "Pictures", relative)
-      "audio", "voice" -> mediaFolder(MediaStore.Audio.Media.getContentUri(volume), "Music", relative)
-      else -> mediaFolder(MediaStore.Files.getContentUri(volume), "Documents", relative)
-    }
-  }
-
-  fun forDownload(relative: String): SaveFolder = mediaFolder(MediaStore.Downloads.getContentUri(volume), "Download", relative)
-
-  private fun mediaFolder(collection: Uri, root: String, relative: String): SaveFolder {
-    val path = "$root/chatStamp/$relative/"
-    return folders.getOrPut("$collection|$path") { MediaStoreFolder(context, collection, path) }
   }
 
   private fun directory(path: String): DocumentFile = directories.getOrPut(path) {

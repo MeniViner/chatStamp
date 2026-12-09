@@ -36,6 +36,7 @@ export function DoneScreen() {
   const [message, setMessage] = React.useState<string>();
   const results = React.useMemo(() => completion?.results ?? [], [completion?.results]);
   const facts = React.useMemo(() => completionPresentation(completion), [completion]);
+  const alreadySaved = React.useMemo(() => results.filter((row) => row.outcome === 'skipped').length, [results]);
   const issues = React.useMemo(() => results.filter((row) => !row.ok || row.galleryMaySortByImportTime || (row.outcome !== 'skipped' && !isMessageDateVerified(row))), [results]);
   const firstSaved = results.find((row) => row.ok);
   const gallery = shouldShowOpenGallery(results);
@@ -52,9 +53,11 @@ export function DoneScreen() {
     const listener = BackHandler.addEventListener('hardwareBackPress', back);
     return () => listener.remove();
   }, [back]);
-  async function openSaved() {
-    const outcome = gallery ? await openGalleryBestEffort(folder, results) : await openSavedFileBestEffort(firstSaved);
-    if (outcome === 'manual-fallback') setMessage(t('results.openGalleryFallback'));
+  async function openGallery() {
+    if (await openGalleryBestEffort(folder, results) === 'manual-fallback') setMessage(t('results.openGalleryFallback'));
+  }
+  async function openFirstSaved() {
+    if (await openSavedFileBestEffort(firstSaved) === 'manual-fallback') setMessage(t('results.openSavedFileFallback'));
   }
   async function openFolder() {
     if (await openFolderBestEffort(folder, completion?.saveMethod === 'saf-custom-folder' ? customFolder : null, completion?.outputDirectory) === 'manual-fallback') setFolderOpen(true);
@@ -68,15 +71,17 @@ export function DoneScreen() {
   const header = <View style={styles.header}>
     <InfoBanner icon={success ? 'check-circle-outline' : 'alert-circle-outline'} tone={success ? 'primary' : 'neutral'}
       body={t(facts.summaryKey, facts.summaryValues)}>
-      {folder ? <Text variant="bodySmall" style={[textStyles.start, { color: success ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }]}>
-        {t('results.outputFolder')}: {folder.replace(/\\/g, '/').split('/').filter(Boolean).pop()}</Text> : null}
+      {alreadySaved > 0 ? <Text variant="bodySmall" style={[textStyles.start, { color: success ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }]}>
+        {t('results.alreadySavedCount', { count: alreadySaved })}</Text> : null}
+      {folder ? <FilePathText value={folder.replace(/^\/storage\/emulated\/\d+\//, '')} maxLines={3}
+        style={success ? { color: theme.colors.onPrimaryContainer } : undefined} /> : null}
     </InfoBanner>
     {completion && !completion.cacheCleared && !facts.failedCount && !facts.cancelledCount ? <NavigationItem
       icon="broom" title={t('results.retryCleanup')} description={t('results.cleanupIncomplete')}
       onPress={() => { void retryCompletedCleanup().catch(() => setMessage(t('results.cleanupFailed'))); }} /> : null}
     <ListGroup>
       {firstSaved ? <NavigationItem icon="share-variant-outline" title={t('results.shareOutputFiles')} onPress={() => setShareOpen(true)} /> : null}
-      {firstSaved && folder ? <NavigationItem icon="folder-open-outline" title={t('results.openFolder')} onPress={() => { void openFolder(); }} /> : null}
+      {gallery ? <NavigationItem icon="image-multiple-outline" title={t('results.openGallery')} onPress={() => { void openGallery(); }} /> : null}
       {hasRemaining ? <NavigationItem icon="refresh" onPress={() => { if (canRetry) void retry(); else void chooseZip(); }}
         title={t(canRetry ? facts.cancelledCount > 0 ? 'results.retryRemainingFiles' : 'results.retryFailedFiles' : 'results.reimportRemainingFiles')}
         description={!canRetry ? t('results.reimportRequired') : undefined} /> : null}
@@ -86,8 +91,8 @@ export function DoneScreen() {
     {!details && issues.length ? <SectionHeader icon="alert-outline" label={t('results.issues')} /> : null}
   </View>;
   return <WizardScreen stage="results" title={t(facts.titleKey)} onBack={back}
-    footer={<FooterActions>{firstSaved ? <PrimaryButton icon={gallery ? 'image-multiple-outline' : 'file-outline'} onPress={() => { void openSaved(); }}>
-      {t(gallery ? 'results.openGallery' : 'results.openFirstSavedItem')}
+    footer={<FooterActions>{firstSaved ? <PrimaryButton icon={folder ? 'folder-open-outline' : 'file-outline'} onPress={() => { void (folder ? openFolder() : openFirstSaved()); }}>
+      {t(folder ? 'results.openFolder' : 'results.openFirstSavedItem')}
     </PrimaryButton> : <PrimaryButton onPress={() => setRestartOpen(true)}>{t('results.startOver')}</PrimaryButton>}</FooterActions>}>
     <ResultDetailsList results={details ? results : issues} developerMode={developerMode} header={header} />
     <ConfirmDialog visible={restartOpen} title={t('results.startOverTitle')} body={t('results.startOverBody')}
@@ -95,7 +100,7 @@ export function DoneScreen() {
       onDismiss={() => setRestartOpen(false)} onConfirm={() => { void discardImport().catch(() => setMessage(t('results.cleanupFailed'))); }} />
     <FolderFallbackSheet visible={folderOpen} title={t('results.openFolder')} subtitle={t('results.openFolderFallbackTitle')}
       helperText={t('results.openFolderFallback')} outputFolder={folder} canOpenFirstSavedItem={Boolean(firstSaved)}
-      onDismiss={() => setFolderOpen(false)} onOpenFirstSavedItem={() => { void openSaved(); }}
+      onDismiss={() => setFolderOpen(false)} onOpenFirstSavedItem={() => { void openFirstSaved(); }}
       onRetryOpenFolder={async () => { setFolderOpen(false); await openFolder(); }} onCopied={setMessage} />
     <ShareOutputSheet visible={shareOpen} results={results} onDismiss={() => setShareOpen(false)} onError={setMessage} />
     <Snackbar visible={Boolean(message)} onDismiss={() => setMessage(undefined)}>{message}</Snackbar>

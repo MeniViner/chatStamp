@@ -25,9 +25,9 @@ DEVICE_ROOT = f"/sdcard/{DOWNLOAD_FOLDER.rstrip('/')}"
 WINDOW_XML = f"/data/local/tmp/{STEM}-window.xml"
 WINDOW_PNG = f"/data/local/tmp/{STEM}-screen.png"
 FIXTURES = ("mixed", "text-only", "no-transcript", "invalid", "large", "undated")
-MEDIA_ROOT = os.environ.get("CHATSTAMP_QA_MEDIA_ROOT", "Pictures")
-if MEDIA_ROOT not in ("Pictures", "DCIM", "Movies"):
-    raise ValueError("CHATSTAMP_QA_MEDIA_ROOT must be Pictures, DCIM, or Movies")
+MEDIA_ROOT = os.environ.get("CHATSTAMP_QA_MEDIA_ROOT", "Download")
+if MEDIA_ROOT not in ("Download", "Pictures", "DCIM", "Movies"):
+    raise ValueError("CHATSTAMP_QA_MEDIA_ROOT must be Download, Pictures, DCIM, or Movies")
 CHAT_SEGMENTS = {suffix: f"{STEM}-{suffix}"[:54] for suffix in FIXTURES}
 GALLERY_FOLDER = f"{MEDIA_ROOT}/chatStamp/{CHAT_SEGMENTS['mixed']}/"
 

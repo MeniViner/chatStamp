@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AppAppearance, AppSettings } from '../types/media';
-import { DEFAULT_GALLERY_ROOT } from '../lib/outputOrganization';
+import { DEFAULT_OUTPUT_ROOT } from '../lib/outputOrganization';
 import { logger } from '../lib/logger';
 import { atomicStore, writeJsonFile } from './jsonFileStorage';
 import { defaultSettings, mergeSettings } from './settingsLogic';
@@ -59,7 +59,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ settings: next });
   }),
   resetSaveLocation: () => get().updateSettings({
-      baseFolder: DEFAULT_GALLERY_ROOT,
+      baseFolder: DEFAULT_OUTPUT_ROOT,
       useDefaultFolder: true,
       saveDestinationMode: 'default-accurate-folder',
       customFolder: null,

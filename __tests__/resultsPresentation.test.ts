@@ -6,7 +6,7 @@ import { DoneScreen, ResultDetailsList, ResultRow } from '../src/screens/DoneScr
 import { usePipelineStore } from '../src/store/pipelineStore';
 import type { CompletionSummary, SaveFileResult } from '../src/types/media';
 
-const state = vi.hoisted(() => ({ language: 'en', listeners: [] as (() => boolean)[], openGallery: vi.fn(), openFile: vi.fn(), discard: vi.fn() }));
+const state = vi.hoisted(() => ({ language: 'en', listeners: [] as (() => boolean)[], openGallery: vi.fn(), openFile: vi.fn(), openFolder: vi.fn(), discard: vi.fn() }));
 vi.mock('react-native', async () => {
   const { createElement } = await import('react');
   type ListProps = { data: readonly SaveFileResult[]; initialNumToRender: number; ListHeaderComponent?: React.ReactNode;
@@ -38,7 +38,7 @@ vi.mock('../src/screens/WizardScreen', async () => {
 vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (value: unknown) => unknown) => select({ settings: { developerMode: false, customFolder: null } }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ discardImport: state.discard, startSaving: vi.fn() }));
 vi.mock('../src/native/androidIntents', () => ({ openGalleryBestEffort: state.openGallery, openSavedFileBestEffort: state.openFile,
-  openFolderBestEffort: vi.fn(), shouldShowOpenGallery: (rows: SaveFileResult[]) => rows.some((row) => row.ok && row.mediaType === 'photo') }));
+  openFolderBestEffort: state.openFolder, shouldShowOpenGallery: (rows: SaveFileResult[]) => rows.some((row) => row.ok && row.mediaType === 'photo') }));
 vi.mock('../src/native/outputFiles', () => ({ shareOutputFiles: vi.fn() }));
 // Each color resolves to its role name so the banner tone stays observable.
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ colors: new Proxy<Record<string, string>>({}, { get: (_target, key) => `role:${String(key)}` }) }) }));
@@ -50,7 +50,7 @@ const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boole
 const previous = env.IS_REACT_ACT_ENVIRONMENT;
 beforeAll(() => { env.IS_REACT_ACT_ENVIRONMENT = true; });
 afterAll(() => { if (previous === undefined) delete env.IS_REACT_ACT_ENVIRONMENT; else env.IS_REACT_ACT_ENVIRONMENT = previous; });
-beforeEach(() => { state.language = 'en'; state.listeners.length = 0; state.openGallery.mockReset().mockResolvedValue('opened'); state.openFile.mockReset().mockResolvedValue('opened'); state.discard.mockReset().mockResolvedValue(undefined); usePipelineStore.getState().reset(); });
+beforeEach(() => { state.language = 'en'; state.listeners.length = 0; state.openGallery.mockReset().mockResolvedValue('opened'); state.openFile.mockReset().mockResolvedValue('opened'); state.openFolder.mockReset().mockResolvedValue('opened'); state.discard.mockReset().mockResolvedValue(undefined); usePipelineStore.getState().reset(); });
 afterEach(async () => { await act(async () => renderers.splice(0).forEach((renderer) => renderer.unmount())); vi.restoreAllMocks(); });
 const row = (id: string, patch: Partial<SaveFileResult> = {}): SaveFileResult => ({ filename: `${id}.jpg`, entryId: id, ok: true, outcome: 'saved', mediaType: 'photo', insertedUri: `content://media/external/images/${id}`,
   ...verifiedMessageEvidence(), dateCorrectionVerified: true, galleryMaySortByImportTime: false, ...patch });
@@ -146,15 +146,20 @@ describe('production Results details virtualization and Back', () => {
     expect(state.discard).not.toHaveBeenCalled(); expect(usePipelineStore.getState().completion?.results).toBe(results);
   });
 
-  it('shows the truthful4saved/20cancelled summary and uses Gallery as the working primary action', async () => {
-    const results = [...Array.from({ length: 4 }, (_, index) => row(`saved-${index}`)), ...Array.from({ length: 20 }, (_, index) => row(`cancel-${index}`, { ok: false, outcome: 'cancelled', dateCorrectionVerified: false }))];
-    usePipelineStore.getState().setCompletion(completion(results));
+  it('shows the 4 saved and 20 cancelled summary and opens the export folder from the primary action', async () => {
+    const results = [...Array.from({ length: 4 }, (_, index) => row(`saved-${index}`)), row('existing', { outcome: 'skipped' }),
+      ...Array.from({ length: 20 }, (_, index) => row(`cancel-${index}`, { ok: false, outcome: 'cancelled', dateCorrectionVerified: false }))];
+    const outputDirectory = '/storage/emulated/0/Download/chatStamp/Synthetic';
+    usePipelineStore.getState().setCompletion({ ...completion(results), outputDirectory });
     const renderer = await mount(React.createElement(DoneScreen));
     expect(text(renderer)).toContain('"saved":4'); expect(text(renderer)).toContain('"cancelled":20');
+    expect(text(renderer)).toContain('results.alreadySavedCount|{"count":1}');
     const primary = renderer.root.findByType(host('PrimaryButton'));
-    expect(primary.props.children).toBe('results.openGallery');
+    expect(renderer.root.findAllByType(host('FilePathText')).map((node) => node.props.value)).toContain('Download/chatStamp/Synthetic');
+    expect(primary.props.children).toBe('results.openFolder');
     await act(async () => primary.props.onPress());
-    expect(state.openGallery).toHaveBeenCalledExactlyOnceWith('/Pictures/chatStamp/Synthetic', results);
+    expect(state.openFolder).toHaveBeenCalledExactlyOnceWith(outputDirectory, null, outputDirectory);
+    expect(state.openGallery).not.toHaveBeenCalled();
     expect(state.openFile).not.toHaveBeenCalled();
   });
 });
