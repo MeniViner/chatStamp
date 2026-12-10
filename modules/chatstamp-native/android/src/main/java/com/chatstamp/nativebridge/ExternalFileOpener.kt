@@ -31,7 +31,7 @@ internal class ExternalFileOpener(
       ?: supplied ?: file.filename?.let { PreviewFileAccess.mimeForName(it) } ?: "application/octet-stream"
     return Intent(Intent.ACTION_VIEW).apply {
       setDataAndType(uri, type)
-      clipData = ClipData.newUri(context.contentResolver, "chatStamp", uri)
+      clipData = ClipData.newUri(context.contentResolver, "ChatStamp", uri)
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

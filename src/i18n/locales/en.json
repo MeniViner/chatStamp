@@ -172,15 +172,15 @@
   "import": {
     "sharedExportName": "WhatsApp export",
     "chooseZip": "Choose ZIP",
-    "heroTitle": "chatStamp",
+    "heroTitle": "ChatStamp",
     "heroBody": "Save files from a WhatsApp export and see which message dates can be verified.",
     "infoLocalBody": "Files are processed on this device. No accounts, cloud upload, or server APIs.",
     "shareTitle": "Share straight from WhatsApp",
-    "shareBody": "There is no need to save an export file yourself. From WhatsApp, export the chat with media and choose chatStamp in the share sheet.",
+    "shareBody": "There is no need to save an export file yourself. From WhatsApp, export the chat with media and choose ChatStamp in the share sheet.",
     "openGuide": "How to share from WhatsApp"
   },
   "onboarding": {
-    "appName": "chatStamp",
+    "appName": "ChatStamp",
     "intro": {
       "title": "Put memories back in time",
       "body": "Choose files from a WhatsApp export. Before saving, see which ones can be linked to a message."
@@ -209,7 +209,7 @@
     },
     "permissions": {
       "title": "Notifications (optional)",
-      "body": "Allow notifications to see save progress while chatStamp works in the background. Saving works without them.",
+      "body": "Allow notifications to see save progress while ChatStamp works in the background. Saving works without them.",
       "notifications": {
         "title": "Notifications",
         "body": "Show save progress in the notification bar"
@@ -226,8 +226,8 @@
     "change": "Change",
     "historyCleared": "History cleared.",
     "saveLocation": "Save Location",
-    "defaultAccurateFolder": "chatStamp folder in internal storage",
-    "defaultAccurateFolderBody": "Choose chatStamp in Android’s file picker once. Each export gets a folder inside it.",
+    "defaultAccurateFolder": "ChatStamp folder in internal storage",
+    "defaultAccurateFolderBody": "Choose ChatStamp in Android’s file picker once. Each export gets a folder inside it.",
     "customFolder": "Save to another folder",
     "customFolderBody": "Use Android's folder picker to choose a different destination.",
     "chooseFolder": "Choose folder",
@@ -236,27 +236,27 @@
     "customFolderDateAccuracy": "Custom folder date accuracy",
     "outputOrg": "Output Organization",
     "outputOrgSubtitle": "Choose how exported files are arranged inside the destination.",
-    "outputOrgFooter": "The organization mode applies to the chatStamp folder and any folder you choose.",
+    "outputOrgFooter": "The organization mode applies to the ChatStamp folder and any folder you choose.",
     "organizationModes": {
       "all-in-one": {
         "title": "Everything in one folder",
         "body": "All exported files stay together in a single folder.",
-        "example": "chatStamp/Example chat"
+        "example": "ChatStamp/Example chat"
       },
       "by-type": {
         "title": "All people together, file types separated",
         "body": "Photos, videos, audio and documents go into separate folders.",
-        "example": "chatStamp/Example chat/Photos"
+        "example": "ChatStamp/Example chat/Photos"
       },
       "by-sender": {
         "title": "Separate by sender, everything together per sender",
         "body": "Each sender gets one folder with all their files inside it.",
-        "example": "chatStamp/Example chat/Dana"
+        "example": "ChatStamp/Example chat/Dana"
       },
       "by-sender-and-type": {
         "title": "Separate by sender, and by type inside each sender",
         "body": "Each sender gets their own folder, with subfolders for media type.",
-        "example": "chatStamp/Example chat/Dana/Media"
+        "example": "ChatStamp/Example chat/Dana/Media"
       }
     },
     "createExportTimestampFolder": "Create export timestamp folder",
@@ -376,10 +376,10 @@
     "togetherBody": "Keep all selected files in the export folder.",
     "grouped": "Separate by file type",
     "groupedBody": "Create a subfolder for each selected type.",
-    "chooseFolder": "Choose chatStamp folder and save",
+    "chooseFolder": "Choose ChatStamp folder and save",
     "save": "Save export",
-    "folderSetup": "In Internal storage, create or choose the chatStamp folder and allow access. This is a one-time setup.",
-    "folderFailed": "Could not use that folder. Choose chatStamp directly inside Internal storage and allow access."
+    "folderSetup": "In Internal storage, create or choose the ChatStamp folder and allow access. This is a one-time setup.",
+    "folderFailed": "Could not use that folder. Choose ChatStamp directly inside Internal storage and allow access."
   },
   "results": {
     "title": "Results",
@@ -488,14 +488,14 @@
     "parsingTitle": "Parsing failed",
     "codes": {
       "CHOOSE_TRANSCRIPT": "Several text files contain conversation messages. Select the transcript to use for sender and date matching. The counts below describe the beginning of each text file.",
-      "NO_TRANSCRIPT": "The conversation text was not included. In WhatsApp, use Export chat, Include media, then choose chatStamp.",
-      "ZIP_INVALID": "This export could not be read. Export the chat again from WhatsApp with media and share it to chatStamp, or choose another export file.",
+      "NO_TRANSCRIPT": "The conversation text was not included. In WhatsApp, use Export chat, Include media, then choose ChatStamp.",
+      "ZIP_INVALID": "This export could not be read. Export the chat again from WhatsApp with media and share it to ChatStamp, or choose another export file.",
       "NO_SPACE": "There is not enough free space. Free some space and try again.",
       "ARCHIVE_LIMIT": "This archive exceeds the supported size or file-count limits.",
       "CANCELLED": "The operation was cancelled.",
       "PERMISSION_LOST": "Access to the shared files or destination folder expired. Share the chat again from WhatsApp, or choose the file or folder again.",
       "IO_ERROR": "The operation could not finish. Try again or choose another file.",
-      "SHARE_INVALID": "Share one WhatsApp chat export, including its conversation text and media. Try Export chat, Include media, then choose chatStamp."
+      "SHARE_INVALID": "Share one WhatsApp chat export, including its conversation text and media. Try Export chat, Include media, then choose ChatStamp."
     },
     "recoveryFailed": "Could not finish cleanup. Try again before leaving this import."
   },
@@ -568,12 +568,12 @@
         "body": "When WhatsApp asks what to include, choose Include media to send the conversation text and its exported attachments."
       },
       "shareToApp": {
-        "title": "Choose chatStamp",
-        "body": "In the Android share sheet, tap chatStamp. You may need to scroll the app row or tap More to find it."
+        "title": "Choose ChatStamp",
+        "body": "In the Android share sheet, tap ChatStamp. You may need to scroll the app row or tap More to find it."
       },
       "automaticImport": {
         "title": "The import starts here",
-        "body": "After sharing, chatStamp opens and starts reading the export. Wait for file selection, then choose what to save. There is no need to save a file manually."
+        "body": "After sharing, ChatStamp opens and starts reading the export. Wait for file selection, then choose what to save. There is no need to save a file manually."
       }
     }
   }

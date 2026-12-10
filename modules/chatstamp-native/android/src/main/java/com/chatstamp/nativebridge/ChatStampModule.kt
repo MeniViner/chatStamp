@@ -161,7 +161,7 @@ class ChatStampModule : Module() {
 
       val uri = intent.data!!
       if (request.chatStampRoot && !isChatStampRoot(uri)) {
-        promise.reject("ERR_CHATSTAMP_FOLDER_REQUIRED", "Choose the chatStamp folder in internal storage.", null)
+        promise.reject("ERR_CHATSTAMP_FOLDER_REQUIRED", "Choose the ChatStamp folder in internal storage.", null)
         return@OnActivityResult
       }
       val flags = intent.flags and (
@@ -313,7 +313,7 @@ class ChatStampModule : Module() {
       }
     }.apply {
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      clipData = ClipData.newUri(context.contentResolver, "chatStamp", uris.first()).also { clip ->
+      clipData = ClipData.newUri(context.contentResolver, "ChatStamp", uris.first()).also { clip ->
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
       }
     }

@@ -302,7 +302,7 @@ internal object NativeOperations {
       while (cursor.moveToNext()) {
         val path = cursor.getString(1).orEmpty()
         if (cursor.getString(2) == context.packageName && cursor.getInt(3) == 1 &&
-          listOf("Pictures", "Music", "Documents", "Download").any { path.startsWith("$it/chatStamp/") }) {
+          listOf("Pictures", "Music", "Documents", "Download").any { path.startsWith("$it/chatstamp/", ignoreCase = true) }) {
           abandoned.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(0)))
         }
       }

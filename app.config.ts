@@ -1,5 +1,5 @@
 const config = {
-  name: 'chatStamp',
+  name: 'ChatStamp',
   slug: 'chatstamp',
   version: '0.2.4',
   orientation: 'portrait',

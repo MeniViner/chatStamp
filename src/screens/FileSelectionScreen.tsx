@@ -197,7 +197,7 @@ export function FileSelectionScreen() {
       <Button onPress={() => { setSenders(null); setDraftRange({ from: '', to: '' }); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
     </PremiumBottomSheet>
     {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
-      settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : 'chatStamp'}/${
+      settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : 'ChatStamp'}/${
       displayOutputChatName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
       count={totals.selected} layout={layout} alternateLayout={alternateLayout}
       categories={new Set(visibleItems.filter((item) => selectedIds.has(item.id)).map((item) => exportFolderKind(item.mediaType)))}

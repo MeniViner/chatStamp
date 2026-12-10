@@ -32,7 +32,7 @@ export type RunSavePipelineParams = {
 export async function runSavePipeline({
   files, selectedSenders, selectedMediaTypes, selectedFileIds,
   archiveFingerprint, sourceUri, operationId = createOperationId('save'), workingDirectory, chatName, chatFolderName, folderLabels, settings, exportLayout, onProgress,
-  notificationTitle = 'chatStamp', notificationCancelLabel = ''
+  notificationTitle = 'ChatStamp', notificationCancelLabel = ''
 }: RunSavePipelineParams): Promise<CompletionSummary> {
   const selected = getSelectedSaveCandidates(files, selectedSenders, selectedMediaTypes, selectedFileIds);
   const organization = settings?.outputOrganization ?? defaultOutputOrganization;

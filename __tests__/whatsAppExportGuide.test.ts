@@ -146,7 +146,7 @@ describe('actual bilingual WhatsApp home guidance and guide flow', () => {
     }
     expect(button(renderer, 'common.next')).toBeUndefined();
     expect(translate('whatsAppGuide.steps.includeMedia.body')).toMatch(language === 'he' ? /מדיה/ : /media/i);
-    expect(translate('whatsAppGuide.steps.shareToApp.body')).toMatch(/chatStamp/);
+    expect(translate('whatsAppGuide.steps.shareToApp.body')).toMatch(/ChatStamp/);
     await press(button(renderer, 'whatsAppGuide.finish'));
     expect(entry(renderer, 'import.openGuide')).toBeDefined(); assertNoIntakeSideEffects();
     expect(usePipelineStore.getState().stage).toBe('welcome');
