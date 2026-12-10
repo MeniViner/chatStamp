@@ -1,6 +1,6 @@
 import type { ExtractedMediaFile, MediaType, OutputOrganizationSettings } from '../types/media';
 
-export const DEFAULT_OUTPUT_ROOT = '/storage/emulated/0/chatStamp';
+export const DEFAULT_OUTPUT_ROOT = '/storage/emulated/0/Download/ChatStamp';
 
 export const exportFolderIcons = {
   photos: 'folder-image', videos: 'folder-play-outline', audio: 'folder-music-outline',

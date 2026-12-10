@@ -91,17 +91,22 @@ function isCurrentSaveIntent(intent: SaveIntent): boolean {
 
 export async function authorizeExportDestination(intent: SaveIntent, isPending = () => true): Promise<SaveIntent | null> {
   const { settings } = intent.policy;
-  const defaultRoot = settings.saveDestinationMode !== 'custom-folder';
-  const existing = defaultRoot ? settings.defaultFolder : settings.customFolder;
+  if (settings.saveDestinationMode !== 'custom-folder') {
+    // The default destination is Download/ChatStamp, written through
+    // MediaStore. It needs no Android folder grant, so saving never stops to
+    // ask for one; a folder grant left over from 0.2.4 is simply ignored.
+    return isPending() && isCurrentSaveIntent(intent) ? intent : null;
+  }
+  const existing = settings.customFolder;
   if (!isPending() || !isCurrentSaveIntent(intent)) return null;
   const hasAccess = existing && await getChatStampNativeModule().hasOutputFolderAccessAsync(existing.treeUri);
   if (!isPending() || !isCurrentSaveIntent(intent)) return null;
   if (hasAccess) return intent;
-  const folder = await openOutputFolderPicker(defaultRoot);
+  const folder = await openOutputFolderPicker(false);
   if (!isPending() || !isCurrentSaveIntent(intent)) return null;
   if (!folder) return null;
   if (!folder.persistedPermission) throw new PipelineError('PERMISSION_LOST');
-  const patch = defaultRoot ? { defaultFolder: folder } : { customFolder: folder, customFolderTimestampSupport: null };
+  const patch = { customFolder: folder, customFolderTimestampSupport: null };
   await useSettingsStore.getState().updateSettings(patch);
   return { ...intent, policy: { ...intent.policy, settings: { ...settings, ...patch } } };
 }

@@ -2,9 +2,9 @@
 
 ChatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
 
-## Current source — 28 November 2026
+## Current source — 11 December 2026
 
-The audit corrections build on the merged 0.2.3/code 17 source. An attachment is attributed only when an explicit reference identifies it. Before saving, check the transcript, the source time zone and the counts of missing or unlinked media. History distinguishes files this operation created from duplicates and retains deletion receipts. See [verification](docs/VERIFICATION.md) and [remaining acceptance gaps](docs/KNOWN_RISKS.md) for the scope of testing. Play release status is recorded separately by version.
+The current build fixes default saving so no folder permission is needed: exports go to `Download/ChatStamp` automatically, and only an optional custom destination uses Android's folder picker. It builds on the merged 0.2.3/code 17 source. An attachment is attributed only when an explicit reference identifies it. Before saving, check the transcript, the source time zone and the counts of missing or unlinked media. History distinguishes files this operation created from duplicates and retains deletion receipts. See [verification](docs/VERIFICATION.md) and [remaining acceptance gaps](docs/KNOWN_RISKS.md) for the scope of testing. Play release status is recorded separately by version.
 
 ## Historical checkpoint — code 14
 
@@ -28,7 +28,7 @@ Two onboarding pages introduce date handling and WhatsApp export. The main flow 
 2. **Select:** search and filter by sender, media type or date, preview files and choose what to save. The actual chat transcript appears first among eligible files and opens in a local scrollable reader; long transcripts continue in bounded sections. Hidden selections remain selected; Save captures the visible selected IDs and the current destination/date/duplicate/folder policy.
 3. **Save:** a user-started foreground operation reports real progress and supports Cancel. Results and History distinguish saved, skipped, cancelled, failed and date-verified files.
 
-In Android's folder picker, choose `ChatStamp` directly inside Internal storage the first time. Each export gets a folder named after the export. Before saving, choose one folder for all selected files or subfolders for separate file types. Results lists every selected file and opens the export folder. Date readback and direct folder opening depend on the device and provider.
+In the default setup no folder approval is needed: each export is saved automatically under `Download/ChatStamp` (visible in Files as *Internal storage → Download → ChatStamp*), in a folder named after the export. Before saving, choose one folder for all selected files or subfolders for separate file types. Advanced users can switch Settings → Save Location to another folder, which uses Android's folder picker once and reuses that grant. Results lists every selected file and opens the export folder. Date readback and direct folder opening depend on the device and provider.
 
 Settings opens a six-category menu, with each category containing its own controls. English and Hebrew are supported. Changing language commits the preference before applying translations and native RTL flags. A layout-direction change requires **Restart now** or a later restart; the app does not simulate native RTL with a root-view flip. New exports capture localized folder labels; retrying an existing export keeps its recorded folder paths and duplicate identity.
 

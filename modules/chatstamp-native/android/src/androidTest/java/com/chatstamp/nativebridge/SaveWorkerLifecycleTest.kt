@@ -136,7 +136,7 @@ class SaveWorkerLifecycleTest {
       putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
       putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,
         "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=?")
-      putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/chatStamp/$chat/%", context.packageName))
+      putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/ChatStamp/$chat/%", context.packageName))
     }
     val output = mutableListOf<StoredRow>()
     context.contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING), args, null)?.use { cursor ->

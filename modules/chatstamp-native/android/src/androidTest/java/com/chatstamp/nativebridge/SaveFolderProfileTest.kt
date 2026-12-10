@@ -101,7 +101,7 @@ class SaveFolderProfileTest {
     assertTrue(recordFile.isFile)
     val exportFolder = JSONObject(recordFile.readText()).getString("folder")
     assertTrue(exportFolder.startsWith("Export "))
-    val expectedDirectory = "Download/chatStamp/$chat/$exportFolder/Dana/Documents"
+    val expectedDirectory = "Download/ChatStamp/$chat/$exportFolder/Dana/Documents"
     assertEquals("${Environment.getExternalStorageDirectory().absolutePath}/$expectedDirectory", saved["outputDirectory"])
     assertMediaStoreRows("$expectedDirectory/", setOf("notes.txt"))
     val entryKey = identity(old.entryId, saved.getValue("outputDirectory"))
@@ -123,7 +123,7 @@ class SaveFolderProfileTest {
     val item = ScopedSaveItem("notes", Uri.fromFile(source).toString(), source.name, "document", "text/plain")
     val options = options()
     val saved = save(listOf(item), options).single()
-    val path = "Download/chatStamp/$chat/"
+    val path = "Download/ChatStamp/$chat/"
     val folder = MediaStoreFolder(context, MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), path)
     val replacement = folder.create("replacement.txt", item.mimeType).also(created::add)
     context.contentResolver.openOutputStream(replacement)!!.use { it.write(1) }
@@ -150,7 +150,7 @@ class SaveFolderProfileTest {
     val changed = item.copy(timeZone = "America/New_York", senderName = "Other", messageIndex = 8,
       sourceTranscriptPath = "other.txt", dateSource = "chat")
     val options = options()
-    val path = "Download/chatStamp/$chat/"
+    val path = "Download/ChatStamp/$chat/"
     val folder = MediaStoreFolder(context, MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), path)
     val published = folder.create(source.name, item.mimeType).also(created::add)
     context.contentResolver.openOutputStream(published)!!.use { it.write(source.readBytes()) }
@@ -188,7 +188,7 @@ class SaveFolderProfileTest {
     val saved = save(listOf(a), options).single()
     val exportFolder = JSONObject(profileFile(options).readText()).getString("folder")
     assertTrue(exportFolder.startsWith("ייצוא "))
-    val expectedDirectory = "Download/chatStamp/$chat עברית/$exportFolder/שולח לא ידוע/מסמכים"
+    val expectedDirectory = "Download/ChatStamp/$chat עברית/$exportFolder/שולח לא ידוע/מסמכים"
     assertEquals("${Environment.getExternalStorageDirectory().absolutePath}/$expectedDirectory", saved["outputDirectory"])
     assertMediaStoreRows("$expectedDirectory/", setOf("first.txt"))
     val repeated = save(listOf(a, b), options.copy(folderLabels = OutputFolderLabels(), chatFolderName = "$chat English"))
@@ -207,7 +207,7 @@ class SaveFolderProfileTest {
     val failed = save(listOf(item), options).single()
     assertEquals("failed", failed["outcome"])
     assertEquals("מדיה", OutputFolderLabels.fromJson(JSONObject(profileFile(options).readText()).getJSONObject("folderLabels")).media)
-    val expectedDirectory = "Download/chatStamp/$chat עברית/מסמכים"
+    val expectedDirectory = "Download/ChatStamp/$chat עברית/מסמכים"
     assertMediaStoreRows("$expectedDirectory/", emptySet())
     file.writeText("Retry uses original profile")
     val retried = save(listOf(item), options.copy(folderLabels = OutputFolderLabels(), chatFolderName = "$chat English")).single()
@@ -269,7 +269,7 @@ class SaveFolderProfileTest {
     val args = Bundle().apply {
       putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
       putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaColumns.OWNER_PACKAGE_NAME}=?")
-      putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/chatStamp/$chat%", context.packageName))
+      putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/ChatStamp/$chat%", context.packageName))
     }
     val rows = mutableListOf<Triple<String, String, Int>>()
     val cursor = context.contentResolver.query(collection, columns, args, null)

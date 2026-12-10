@@ -163,7 +163,7 @@ describe('actual Stage E Select and navigator integration', () => {
     expect(footer.props).toMatchObject({ selected: 1, total: 1 });
     await act(async () => footer.props.onSave());
     const sheet = find(renderer, 'ExportLayoutSheet');
-    expect(sheet.props).toMatchObject({ layout: 'all-in-one', path: 'ChatStamp/Synthetic', count: 1 });
+    expect(sheet.props).toMatchObject({ layout: 'all-in-one', path: '/storage/emulated/0/Download/ChatStamp/Synthetic', count: 1 });
     expect(control.start).not.toHaveBeenCalled();
     await act(async () => { sheet.props.onSave(); sheet.props.onSave(); await flush(); });
     expect(usePipelineStore.getState().pendingSaveIds).toEqual(['dana-photo']);

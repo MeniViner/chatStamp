@@ -1,6 +1,10 @@
 # chatStamp — Google Play continuation
 
-## Current checkpoint — 10 December 2026, corrected export 0.2.4 (18)
+## Current checkpoint — 11 December 2026, automatic ChatStamp folder 0.2.5 (19)
+
+The signed 0.2.5/code19 production AAB is in `dist/play/release-0.2.5-19/` (50,878,261 bytes, SHA-256 `0d733cb56abfeb08ddd98076e0a32f9166f7b8674a73280061c4271d94e5d7a4`). The default save flow no longer asks for folder access: exports are written through MediaStore to `Download/ChatStamp/<export>`. Choosing another destination in Settings still uses Android's folder picker once and reuses that grant. The bundle was uploaded through the Android Publisher API to **Internal testing** and **Alpha**; both tracks report 0.2.5 (19) `completed`. Google Play review/availability to testers and installation on physical handsets remain **UNVERIFIED**.
+
+## Previous checkpoint — 10 December 2026, corrected export 0.2.4 (18)
 
 The signed 0.2.4/code 18 production AAB is ready in `dist/play/release-0.2.4-18/`, with a bilingual release note and exact owner upload steps in its README. Static release validation and isolated minified QA saves in both layouts passed. **It is not uploaded or active on Google Play.** A local credential search found no usable chatStamp Android Publisher service account, and the existing cached OAuth token lacks the required scope. The owner must upload the bundle to Internal testing and, if the friend uses it, promote the same code 18 to the existing Alpha closed track. Verify both track states before testing through Play; do not infer real export or Gallery success from the synthetic QA run.
 

@@ -62,6 +62,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       baseFolder: DEFAULT_OUTPUT_ROOT,
       useDefaultFolder: true,
       saveDestinationMode: 'default-accurate-folder',
+      defaultFolder: null,
       customFolder: null,
       customFolderTimestampSupport: null
   }),

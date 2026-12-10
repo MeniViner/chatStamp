@@ -206,13 +206,11 @@ describe('actual runtime recovery, retry UI and asynchronous import ownership', 
     })) }));
     await coordinator.startSaving();
     expect(store.getState().completion).toMatchObject({ failed: 1, cacheCleared: false });
-    const folder = { treeUri: 'content://com.android.externalstorage.documents/tree/primary%3AchatStamp', persistedPermission: true };
-    control.folderPicker.mockResolvedValueOnce(folder);
     const renderer = await mountDone();
     await act(async () => { button(renderer, 'results.retryFailedFiles').props.onPress(); await flush(); });
     expect(control.save).toHaveBeenCalledTimes(2);
-    expect(control.folderPicker).toHaveBeenCalledExactlyOnceWith(true);
-    expect(control.save.mock.calls[1][1]).toMatchObject({ treeUri: folder.treeUri });
+    expect(control.folderPicker).not.toHaveBeenCalled();
+    expect(control.save.mock.calls[1][1]).toMatchObject({ treeUri: undefined });
     expect(control.save.mock.calls[1][0]).toEqual([expect.objectContaining({ filename: 'photo.jpg', sourceUri: expect.stringContaining('/extracted/photo.jpg') })]);
     expect(store.getState().completion).toMatchObject({ saved: 1, failed: 0 });
   });

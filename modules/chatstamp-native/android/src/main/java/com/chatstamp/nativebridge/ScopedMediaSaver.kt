@@ -364,7 +364,7 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
 private class SaveFolders(private val context: Context, private val tree: Uri?) {
   private val folders = mutableMapOf<String, SaveFolder>()
   private val directories = mutableMapOf<String, DocumentFile>()
-  private val downloads = "${Environment.DIRECTORY_DOWNLOADS}/chatStamp"
+  private val downloads = "${Environment.DIRECTORY_DOWNLOADS}/ChatStamp"
   private val rootLabel = tree?.let { DocumentsContract.getTreeDocumentId(it).replace(':', '/') }
     ?: "${Environment.getExternalStorageDirectory().absolutePath}/$downloads"
 

@@ -37,8 +37,8 @@ export async function runSavePipeline({
   const selected = getSelectedSaveCandidates(files, selectedSenders, selectedMediaTypes, selectedFileIds);
   const organization = settings?.outputOrganization ?? defaultOutputOrganization;
   const labels = { ...(folderLabels ?? legacyOutputFolderLabels) };
-  const treeUri = settings?.saveDestinationMode === 'custom-folder' ? settings.customFolder?.treeUri : settings?.defaultFolder?.treeUri;
-  if ((settings?.saveDestinationMode === 'custom-folder' || exportLayout) && !treeUri) {
+  const treeUri = settings?.saveDestinationMode === 'custom-folder' ? settings.customFolder?.treeUri : undefined;
+  if (settings?.saveDestinationMode === 'custom-folder' && !treeUri) {
     throw new PipelineError('PERMISSION_LOST');
   }
 

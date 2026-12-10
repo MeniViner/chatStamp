@@ -6,7 +6,7 @@ import { usePipelineStore } from '../store/pipelineStore';
 import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { formatSourceDate } from '../lib/dateEvidence';
-import { displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
+import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
 import { dayKeyAt, selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
 import { MediaSelectionList, SelectionFooter, type MediaCellItem } from '../components/MediaSelectionList';
@@ -43,7 +43,7 @@ export function FileSelectionScreen() {
   const [folderFailed, setFolderFailed] = React.useState(false);
   const configuredLayout = settings.outputOrganization.mode;
   const alternateLayout = configuredLayout === 'by-sender' || configuredLayout === 'by-sender-and-type' ? configuredLayout : undefined;
-  const needsFolder = settings.saveDestinationMode === 'default-accurate-folder' && !settings.defaultFolder;
+  const needsFolder = settings.saveDestinationMode === 'custom-folder' && !settings.customFolder;
   const [senders, setSenders] = React.useState<ReadonlySet<string> | null>(null);
   const [range, setRange] = React.useState({ from: '', to: '' });
   const [draftRange, setDraftRange] = React.useState(range);
@@ -197,7 +197,7 @@ export function FileSelectionScreen() {
       <Button onPress={() => { setSenders(null); setDraftRange({ from: '', to: '' }); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
     </PremiumBottomSheet>
     {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
-      settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : 'ChatStamp'}/${
+      settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : DEFAULT_OUTPUT_ROOT}/${
       displayOutputChatName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
       count={totals.selected} layout={layout} alternateLayout={alternateLayout}
       categories={new Set(visibleItems.filter((item) => selectedIds.has(item.id)).map((item) => exportFolderKind(item.mediaType)))}

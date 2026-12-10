@@ -130,7 +130,7 @@ class ScopedMediaSaverTest {
     val options = archive().copy(organizationMode = "all-in-one", alwaysUseMessageDate = true,
       folderLabels = OutputFolderLabels())
     val output = save(inputs, options)
-    val relative = "${Environment.DIRECTORY_DOWNLOADS}/chatStamp/$chat/"
+    val relative = "${Environment.DIRECTORY_DOWNLOADS}/ChatStamp/$chat/"
     val expectedDirectory = "${Environment.getExternalStorageDirectory().absolutePath}/${relative.trimEnd('/')}"
     assertEquals(inputs.map { it.entryId }, output.map { it["entryId"] })
     assertTrue(output.all { it["outcome"] == "saved" })
@@ -172,7 +172,7 @@ class ScopedMediaSaverTest {
   @Test fun groupedSelectionPublishesEachTypeInASiblingFolderAndReportsTheExportParent() = runBlocking {
     val inputs = mixedItems().map { it.copy(timestampMillis = null, dateSource = "none") }
     val options = archive().copy(organizationMode = "by-file-type", folderLabels = OutputFolderLabels())
-    val relative = "${Environment.DIRECTORY_DOWNLOADS}/chatStamp/$chat"
+    val relative = "${Environment.DIRECTORY_DOWNLOADS}/ChatStamp/$chat"
     val root = "${Environment.getExternalStorageDirectory().absolutePath}/$relative"
     val categoryByFile = mapOf("photo.jpg" to "Photos", "video.mp4" to "Videos", "audio.mp3" to "Audio",
       "contact.vcf" to "Documents", "_chat.txt" to "Documents")
@@ -260,7 +260,7 @@ class ScopedMediaSaverTest {
     val args = Bundle().apply {
       putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
       putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "relative_path LIKE ? AND owner_package_name=?")
-      putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/chatStamp/$chat/%", context.packageName))
+      putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("%/ChatStamp/$chat/%", context.packageName))
     }
     val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     return requireNotNull(context.contentResolver.query(collection, columns, args, null)).use { cursor ->

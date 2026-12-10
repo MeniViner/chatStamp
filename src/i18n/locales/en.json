@@ -200,7 +200,7 @@
       },
       "local": {
         "title": "Stays on your phone",
-        "body": "No account or uploads. You choose the folder where files are saved."
+        "body": "No account or uploads. Files are saved automatically to a ChatStamp folder on your phone."
       },
       "choose": {
         "title": "You choose what to save",
@@ -227,7 +227,7 @@
     "historyCleared": "History cleared.",
     "saveLocation": "Save Location",
     "defaultAccurateFolder": "ChatStamp folder in internal storage",
-    "defaultAccurateFolderBody": "Choose ChatStamp in Android’s file picker once. Each export gets a folder inside it.",
+    "defaultAccurateFolderBody": "Saved automatically to the ChatStamp folder inside Download. No folder access approval is needed.",
     "customFolder": "Save to another folder",
     "customFolderBody": "Use Android's folder picker to choose a different destination.",
     "chooseFolder": "Choose folder",
@@ -376,10 +376,10 @@
     "togetherBody": "Keep all selected files in the export folder.",
     "grouped": "Separate by file type",
     "groupedBody": "Create a subfolder for each selected type.",
-    "chooseFolder": "Choose ChatStamp folder and save",
+    "chooseFolder": "Choose folder and save",
     "save": "Save export",
-    "folderSetup": "In Internal storage, create or choose the ChatStamp folder and allow access. This is a one-time setup.",
-    "folderFailed": "Could not use that folder. Choose ChatStamp directly inside Internal storage and allow access."
+    "folderSetup": "Choose a destination folder once. It will be reused for future saves.",
+    "folderFailed": "Could not use that folder. Choose another folder and try again."
   },
   "results": {
     "title": "Results",
