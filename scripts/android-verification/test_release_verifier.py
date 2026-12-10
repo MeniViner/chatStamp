@@ -319,7 +319,7 @@ class PortraitFeatureAcceptanceTest(unittest.TestCase):
 
 
 class CurrentIdentityAcceptanceTest(unittest.TestCase):
-    def test_default_expectations_are_the_new_production_identity_and_code17(self):
+    def test_default_expectations_are_the_new_production_identity_and_code18(self):
         expected = release.Expected()
         self.assertEqual((expected.package, expected.code), (CURRENT_PACKAGE, 18))
         self.assertEqual(check_manifest(manifest())['status'], 'PASS')
@@ -345,7 +345,7 @@ class CurrentIdentityAcceptanceTest(unittest.TestCase):
         expected = release.Expected(package=CURRENT_PACKAGE + '.qa', code=18)
         self.assertEqual(check_manifest(root, expected=expected)['status'], 'PASS')
 
-    def test_old_or_qa_activity_class_is_never_accepted_for_new_code17(self):
+    def test_old_or_qa_activity_class_is_never_accepted_for_new_code18(self):
         cases = [(CURRENT_PACKAGE, HISTORICAL_PACKAGE + '.MainActivity'),
                  (CURRENT_PACKAGE + '.qa', HISTORICAL_PACKAGE + '.MainActivity'),
                  (CURRENT_PACKAGE + '.qa', CURRENT_PACKAGE + '.qa.MainActivity')]
