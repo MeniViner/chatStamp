@@ -1,7 +1,7 @@
 const config = {
-  name: 'chatStamp',
+  name: 'ChatStamp',
   slug: 'chatstamp',
-  version: '0.2.3',
+  version: '0.2.4',
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'chatstamp',
@@ -9,7 +9,7 @@ const config = {
   assetBundlePatterns: ['**/*'],
   android: {
     package: 'com.menis10tec.chatstamp',
-    versionCode: 17,
+    versionCode: 18,
     allowBackup: false,
     icon: './assets/icon.png',
     adaptiveIcon: {

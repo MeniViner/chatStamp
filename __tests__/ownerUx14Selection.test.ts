@@ -43,6 +43,10 @@ vi.mock('../src/components/BottomSheet', async () => {
 });
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
 vi.mock('../src/services/operationCoordinator', () => ({ startSaving: control.start, captureSaveIntent: control.capture, discardImport: vi.fn() }));
+vi.mock('../src/store/settingsStore', async () => {
+  const { defaultSettings } = await import('../src/store/settingsLogic');
+  return { useSettingsStore: (select: (state: { settings: typeof defaultSettings }) => unknown) => select({ settings: defaultSettings }) };
+});
 vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidateThumbnail: vi.fn() }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ dark: false, colors: {
   background: '#fff', surface: '#fff', primary: '#123456', primaryContainer: '#c1ddff', onPrimaryContainer: '#123456',

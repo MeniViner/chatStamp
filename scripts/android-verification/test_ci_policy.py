@@ -71,7 +71,7 @@ class CiPolicyTest(unittest.TestCase):
 
     def test_merged_release_policy_is_enforced_without_an_apk_or_signing_key(self):
         rules = self.inputs()
-        expected = ci.release.Expected()
+        expected = ci.release.Expected(version='0.2.3', code=17)
         self.assertEqual(ci.inspect_inputs(self.manifest, rules, self.junit, expected)['status'], 'PASS')
         root = ET.parse(self.manifest).getroot()
         ET.SubElement(root, 'uses-permission', {ci.release.ANDROID + 'name': 'android.permission.INTERNET'})
@@ -85,7 +85,7 @@ class CiPolicyTest(unittest.TestCase):
         root.find('application').set(ci.release.ANDROID + 'dataExtractionRules', '@xml/other_rules')
         ET.ElementTree(root).write(self.manifest)
         with self.assertRaisesRegex(ValueError, 'checked backup'):
-            ci.inspect_inputs(self.manifest, rules, self.junit, ci.release.Expected())
+            ci.inspect_inputs(self.manifest, rules, self.junit, ci.release.Expected(version='0.2.3', code=17))
 
     def sources(self, package='com.menis10tec.chatstamp'):
         (self.root / 'package.json').write_text(json.dumps({'version': '0.2.3'}))

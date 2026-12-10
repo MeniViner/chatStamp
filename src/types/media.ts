@@ -113,6 +113,7 @@ export type CompletionSummary = {
   cacheCleared: boolean;
   saveMethod?: SaveMethod;
   outputDirectory?: string | null;
+  folderTreeUri?: string | null;
   results?: SaveFileResult[];
 };
 
@@ -120,6 +121,7 @@ export type SaveMethod = 'scoped-media-store' | 'saf-custom-folder' | 'termux-pa
 
 type SaveDestinationMode = 'default-accurate-folder' | 'custom-folder';
 export type OutputOrganizationMode = 'all-in-one' | 'by-type' | 'by-sender' | 'by-sender-and-type';
+export type ExportLayout = 'all-in-one' | 'by-file-type';
 export type DuplicateHandlingMode = 'keep-both' | 'skip-existing' | 'replace-existing';
 export type AppAppearance = 'system' | 'light' | 'dark';
 export type AppLanguagePreference = 'system' | 'en' | 'he';
@@ -153,6 +155,7 @@ export type AppSettings = {
   baseFolder: string;
   useDefaultFolder: boolean;
   saveDestinationMode: SaveDestinationMode;
+  defaultFolder?: PickedFolderResult | null;
   customFolder?: PickedFolderResult | null;
   customFolderTimestampSupport?: PickedFolderTimestampSupportResult | null;
   outputOrganization: OutputOrganizationSettings;
@@ -208,6 +211,8 @@ export type SaveFileResult = {
   observedModifiedMillis?: number | null;
   destinationKind?: 'media-store' | 'document-provider' | 'legacy-path';
   outputDirectory?: string | null;
+  exportDirectory?: string | null;
+  groupedByFileType?: boolean;
   mimeType?: string | null;
   verificationReason?: string | null;
   replacementWarning?: string | null;

@@ -1672,3 +1672,23 @@ handed to the owner with exact steps in `dist/play/release-0.2.3-17/README.md`.
 Starting at merged code 17, the implementation, regression and review passes covered the sixteen numbered audit findings. Attachments require explicit, uniquely resolved message references. Import now reports missing, omitted, ambiguous and fallback data, asks about competing transcripts and exposes the source time zone. Date evidence follows the file through save, recovery and history. The filter commits a valid draft on Apply. History admits deletion only for outputs created by that operation, persists partial progress, and reuses the original SAF grant. Clipboard access is explicit. Completed saves expose failed cache cleanup and a retry action. Transcript search scans bounded pages and displays the chosen excerpt.
 
 Independent review added regressions for crossing midnight within Android's storage tolerance, inherited duplicate receipts, and old count-only history records without original evidence. A selected result far down a section was initially off screen. Try another way: retain its excerpt when opening that section. See the dated verification entry for runtime and field-test boundaries.
+
+## 2026-12-09 — Stage G2 unified default export
+
+The split default sent visuals to Pictures, audio to Music, and documents to Documents or Download. Results pointed at one of those paths and opened a single image in Gallery as the primary action. The default All view selected every supported input in the synthetic reproduction. The two field exports were unavailable, so their actual omissions and failure counts remain unknown.
+
+New default exports use one scoped Downloads folder under `Download/chatStamp/<conversation>`. MediaStore readback verifies ownership and the requested path before reporting success. Interrupted writes use the created URI and verify ownership during cleanup. Results shows the destination and the count of files already present, and opens the destination as its primary action. Existing output URIs and custom folder grants stay usable. Skip existing applies to records at the new target, including any earlier document already saved there.
+
+Try another way: the host lint run picked up generated files from a nested Claude checkout. The rerun excluded that checkout and passed from a fresh npm installation. The shell-simulated share lacked an effective file grant, so the emulator exercise used the regular Android ZIP picker. See the dated verification entry for runtime coverage.
+
+## 2026-12-09 — Stage G2 export layouts and the top-level chatStamp folder
+
+The owner clarified that opening one type's folder hid the other files and requested an export-time layout choice. The current flow shows Together and Separate by file type with category icons. It accepts the default top-level folder by an Android tree grant and lists all selected files in Results. The primary folder action targets the common parent. Results and History use the exact grant recorded with the operation.
+
+Distinct archive/layout profiles that would use an existing folder name receive a numbered sibling. Repeating the same archive and layout uses the existing profile. Retry retains its organization and validates folder access again. Earlier receipts keep their stored paths. See the verification entry for runtime scope.
+
+## 2026-12-10 — Play testing candidate 0.2.4 (18)
+
+The owner requested the corrected export build on Google Play testing. Starting from `544d2da`, the app, native module and release verifier now identify 0.2.4/code 18. The existing local upload key signed the production AAB; no signing material entered the repository. The signed AAB and bilingual notes are in `dist/play/release-0.2.4-18/`. Android Publisher API access was not available: two locally discovered service accounts belong to another project with the API disabled, and the cached Google Cloud OAuth token lacks the publisher scope. No Play edit, upload, track change or tester change occurred. **Try another way:** complete the verified signed handoff for owner upload through the documented Play Console steps. The physical real-export and store delivery checks remain open.
+
+The initial Python release-verifier suite retained two synthetic historical 0.2.3/code 17 fixtures through default expectations. **Try another way:** state those fixtures' historical version explicitly, then restart the full smoke cycle at `npm ci`. The final cycle and minified QA save results are recorded in `docs/VERIFICATION.md`.

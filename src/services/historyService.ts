@@ -195,6 +195,10 @@ function parseDetail(text: string | null): Detail | null {
 function preserveFolderGrant(item: ExportHistoryItem, previous?: ExportHistoryItem): ExportHistoryItem {
   const destination = item.outputDirectory || item.outputFolderPath;
   const oldDestination = previous?.outputDirectory || previous?.outputFolderPath;
+  if (!destination.trim() && previous?.id === item.id && oldDestination?.trim() && previous.counts.totalSaved > 0) {
+    return { ...item, outputDirectory: previous.outputDirectory, outputFolderPath: previous.outputFolderPath,
+      saveMethod: previous.saveMethod, folderTreeUri: previous.folderTreeUri };
+  }
   if (item.folderTreeUri?.trim() || !previous?.folderTreeUri?.trim() || previous.id !== item.id
     || item.saveMethod !== 'saf-custom-folder' || previous.saveMethod !== 'saf-custom-folder'
     || !destination.trim() || destination !== oldDestination) return item;

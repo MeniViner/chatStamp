@@ -1,6 +1,6 @@
-# chatStamp
+# ChatStamp
 
-chatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
+ChatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
 
 ## Screenshots
 
@@ -39,7 +39,7 @@ Two onboarding pages introduce date handling and WhatsApp export. The main flow 
 2. **Select:** search and filter by sender, media type or date, preview files and choose what to save. The actual chat transcript appears first among eligible files and opens in a local scrollable reader; long transcripts continue in bounded sections. Hidden selections remain selected; Save captures the visible selected IDs and the current destination/date/duplicate/folder policy.
 3. **Save:** a user-started foreground operation reports real progress and supports Cancel. Results and History distinguish saved, skipped, cancelled, failed and date-verified files.
 
-The default output uses owned Android collections under `Pictures/chatStamp` for photos **and videos**, `Music/chatStamp` for audio and `Documents/chatStamp` for documents, with a Downloads fallback if the document collection rejects a write. An explicitly selected folder uses its persisted provider grant. Custom-folder date preservation and opening folders depend on that provider and installed file manager.
+In Android's folder picker, choose `ChatStamp` directly inside Internal storage the first time. Each export gets a folder named after the export. Before saving, choose one folder for all selected files or subfolders for separate file types. Results lists every selected file and opens the export folder. Date readback and direct folder opening depend on the device and provider.
 
 Settings opens a six-category menu, with each category containing its own controls. English and Hebrew are supported. Changing language commits the preference before applying translations and native RTL flags. A layout-direction change requires **Restart now** or a later restart; the app does not simulate native RTL with a root-view flip. New exports capture localized folder labels; retrying an existing export keeps its recorded folder paths and duplicate identity.
 

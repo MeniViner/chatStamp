@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { requestNotificationPermission } from '../native/notificationPermission';
 import { getChatStampNativeModule, type NativeSharedZipResult, type OperationSnapshot } from '../native/chatStampNativeModule';
+import { openOutputFolderPicker } from '../native/outputFolderPicker';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useHistoryStore, createExportHistoryItem } from '../store/historyStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -10,7 +11,7 @@ import { runSavePipeline, summarizeNativeSave } from './pipelineService';
 import { asPipelineError, PipelineError } from '../lib/pipelineErrors';
 import { createOperationId, isTerminalProgress } from '../lib/operationProgress';
 import { displayOutputChatName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
-import type { AppSettings, CompletionSummary } from '../types/media';
+import type { AppSettings, CompletionSummary, ExportLayout } from '../types/media';
 import i18n from '../i18n';
 import type { TranscriptChoice } from '../lib/transcriptDetection';
 import { logger } from '../lib/logger';
@@ -20,6 +21,7 @@ let importTask: Promise<void> | null = null;
 let importId: string | null = null;
 let startingImport = false;
 let saveTask: Promise<void> | null = null;
+let lastSavePolicy: SavePolicy | null = null;
 let restoreTask: Promise<void> | null = null;
 let drainingShare = false;
 let shareSignalPending = false;
@@ -47,32 +49,76 @@ function transitionImport<T>(action: () => Promise<T>): Promise<T> {
 
 export type SaveIntent = Readonly<{
   revision: number; importOperationId?: string; workingDirectory: string; archiveFingerprint: string;
+  retry?: boolean;
   policy: SavePolicy;
 }>;
 
 type SavePolicy = Readonly<{
   settings: AppSettings; folderLabels: OutputFolderLabels; chatFolderName: string;
   notificationTitle: string; notificationCancelLabel: string;
+  exportLayout?: ExportLayout;
 }>;
 
-function captureSavePolicy(zipName?: string): SavePolicy {
+function captureSavePolicy(zipName?: string, exportLayout?: ExportLayout): SavePolicy {
   const current = useSettingsStore.getState().settings;
   const folderLabels = localizedOutputFolderLabels((key) => i18n.t(key));
   return {
     settings: { ...current, outputOrganization: { ...current.outputOrganization },
+      defaultFolder: current.defaultFolder ? { ...current.defaultFolder } : current.defaultFolder,
       customFolder: current.customFolder ? { ...current.customFolder } : current.customFolder },
+    ...(exportLayout ? { exportLayout } : {}),
     folderLabels, chatFolderName: displayOutputChatName(zipName, folderLabels),
     notificationTitle: i18n.t('operation.notificationTitle'), notificationCancelLabel: i18n.t('operation.cancel')
   };
 }
 
-export function captureSaveIntent(): SaveIntent | null {
+export function captureSaveIntent(exportLayout?: ExportLayout): SaveIntent | null {
   if (restartingApp || startingImport || importTask || saveTask) return null;
   const state = usePipelineStore.getState();
   return state.stage === 'selectFiles' && state.workingDirectory && state.archiveFingerprint
     ? { revision: importRevision, importOperationId: state.importOperationId,
       workingDirectory: state.workingDirectory, archiveFingerprint: state.archiveFingerprint,
-      policy: captureSavePolicy(state.zipName) } : null;
+      policy: captureSavePolicy(state.zipName, exportLayout) } : null;
+}
+
+function isCurrentSaveIntent(intent: SaveIntent): boolean {
+  const state = usePipelineStore.getState();
+  return !restartingApp && !startingImport && !importTask && !saveTask && !incomingShare
+    && state.stage === (intent.retry ? 'results' : 'selectFiles') && intent.revision === importRevision
+    && intent.importOperationId === state.importOperationId && intent.workingDirectory === state.workingDirectory
+    && intent.archiveFingerprint === state.archiveFingerprint;
+}
+
+export async function authorizeExportDestination(intent: SaveIntent, isPending = () => true): Promise<SaveIntent | null> {
+  const { settings } = intent.policy;
+  const defaultRoot = settings.saveDestinationMode !== 'custom-folder';
+  const existing = defaultRoot ? settings.defaultFolder : settings.customFolder;
+  if (!isPending() || !isCurrentSaveIntent(intent)) return null;
+  const hasAccess = existing && await getChatStampNativeModule().hasOutputFolderAccessAsync(existing.treeUri);
+  if (!isPending() || !isCurrentSaveIntent(intent)) return null;
+  if (hasAccess) return intent;
+  const folder = await openOutputFolderPicker(defaultRoot);
+  if (!isPending() || !isCurrentSaveIntent(intent)) return null;
+  if (!folder) return null;
+  if (!folder.persistedPermission) throw new PipelineError('PERMISSION_LOST');
+  const patch = defaultRoot ? { defaultFolder: folder } : { customFolder: folder, customFolderTimestampSupport: null };
+  await useSettingsStore.getState().updateSettings(patch);
+  return { ...intent, policy: { ...intent.policy, settings: { ...settings, ...patch } } };
+}
+
+export async function retrySaving(ids: readonly string[]): Promise<void> {
+  const state = usePipelineStore.getState();
+  if (state.stage !== 'results' || !state.workingDirectory || !state.archiveFingerprint) return;
+  const current = captureSavePolicy(state.zipName, lastSavePolicy?.exportLayout);
+  const policy = lastSavePolicy ? { ...lastSavePolicy, settings: { ...current.settings,
+    outputOrganization: lastSavePolicy.settings.outputOrganization,
+    alwaysUseMessageDate: lastSavePolicy.settings.alwaysUseMessageDate
+  } } : current;
+  const intent = await authorizeExportDestination({ retry: true, revision: importRevision, policy,
+    workingDirectory: state.workingDirectory, archiveFingerprint: state.archiveFingerprint, importOperationId: state.importOperationId });
+  if (!intent || !isCurrentSaveIntent(intent)) return;
+  usePipelineStore.getState().prepareSave(ids);
+  await startSaving(intent);
 }
 
 /** Hold share intake in native storage until the next JS runtime starts. */
@@ -169,6 +215,7 @@ async function discardImportLocked(keepSource = false): Promise<void> {
   const native = getChatStampNativeModule();
   if (usePipelineStore.getState().stage === 'saving' || saveTask) return;
   importRevision++;
+  lastSavePolicy = null;
   const retained = await native.getOperationSnapshotAsync();
   if (retained?.progress.kind === 'save' && retained.result) {
     await restoreSave();
@@ -231,9 +278,7 @@ export async function startSaving(intent?: SaveIntent): Promise<void> {
   if (restartingApp || startingImport || importTask) return;
   if (saveTask) return saveTask;
   const initial = usePipelineStore.getState();
-  if (intent && (incomingShare || initial.stage !== 'selectFiles' || intent.revision !== importRevision
-    || intent.importOperationId !== initial.importOperationId || intent.workingDirectory !== initial.workingDirectory
-    || intent.archiveFingerprint !== initial.archiveFingerprint)) return;
+  if (intent && !isCurrentSaveIntent(intent)) return;
   if (!initial.archiveFingerprint || !initial.workingDirectory) {
     initial.setError(new PipelineError('IO_ERROR'));
     return;
@@ -244,7 +289,8 @@ export async function startSaving(intent?: SaveIntent): Promise<void> {
     return;
   }
   const operationId = createOperationId('save');
-  const policy = intent?.policy ?? captureSavePolicy(initial.zipName);
+  const policy = intent?.policy ?? lastSavePolicy ?? captureSavePolicy(initial.zipName);
+  lastSavePolicy = policy;
   initial.startProgress(operationId, 'save');
   initial.setStage('saving');
   const task = (async () => {
@@ -280,7 +326,7 @@ async function finishSave(completion: CompletionSummary, context: {
     selectedMediaTypes: state.selectedMediaTypes, selectedSenders: state.selectedSenders,
     chatName: context.chatName, outputFolderPath: folder, archiveFingerprint: context.archiveFingerprint,
     workingDirectory: context.workingDirectory,
-    folderTreeUri: completion.saveMethod === 'saf-custom-folder' ? context.folderTreeUri ?? null : null
+    folderTreeUri: completion.saveMethod === 'saf-custom-folder' ? completion.folderTreeUri ?? context.folderTreeUri ?? null : null
   }));
   if (folder) await settings.updateSettings({ lastOutputFolder: folder });
   if (completion.cacheCleared && context.workingDirectory) {

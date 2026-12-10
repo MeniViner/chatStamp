@@ -948,3 +948,27 @@ New selected masters,exports,prompts,mechanical tool,asset checks and a concise 
 - Decisions: admit only unambiguous marked attachments; keep legacy counts but require independent evidence to attest a message date; retain an operation-specific deletion receipt. A second viable transcript requires user selection.
 - Verification: exercise both regression fixtures and isolated Android QA, compare the named image with external EXIF, MediaStore and Google Photos, interrupt cleanup and deletion, then reopen history with a granted and subsequently revoked provider URI. See the dated verification entry.
 - Field acceptance remains open for a real WhatsApp export on a physical device, the user's Gallery ordering, accessibility/large archive coverage and Play delivery of the corrected binary.
+
+## Stage G2 follow-up — unified default export · 2026-12-09
+
+- Goal: a default save places the selected supported attachments and transcript in one user-visible conversation folder.
+- Initial finding: the old saver chose separate Android roots by file type. Results picked one path and its prominent action opened a single media item. The unfiltered selection initializes every supported file as selected. The two reported exports were unavailable for inspection.
+- Decision: use scoped Downloads for `Download/chatStamp/<conversation>`, keep custom provider grants and existing receipt URIs, and open the destination from Results. Keep the existing archive profile and deduplicate against the actual destination.
+- Milestones: validate mixed saves, partial failures, duplicate readback, settings upgrade, and the primary Results action. Run full smoke, Android artifact policy checks, and an isolated physical synthetic export with the default settings.
+- Acceptance: every selected supported file in the mixed fixture has a terminal outcome, every successful output is readable and published in the exact destination, and a repeat preserves their IDs. Embedded, indexed, and Gallery date outcomes require independent verification. The owner's real exports and Play availability are separate checks.
+
+- Progress: the API 36 emulator saved 11 of 11 selected files in one folder, the system folder navigator opened that exact folder, and the rerun showed all 11 already there with identical MediaStore IDs. Source/build, JVM and connected checks passed. Physical real-export and Gallery-order acceptance remains open. See the dated verification entry for the executed scope.
+
+## Stage G2 follow-up — export layout and the top-level chatStamp folder
+
+- Goal: choose the layout before saving, show every selected file in Results, and open the export parent for either layout.
+- Use the Android folder picker once for the `chatStamp` directory directly inside primary internal storage. Persist only the selected directory grant. Keep earlier receipts addressable by their original URI.
+- Use a single named export folder by default. The grouped option creates separate type folders and displays icons in the layout sheet and Results. A name collision between distinct archive/layout profiles gets a numbered folder. Retry keeps the selected layout and checks destination access again.
+- Verify the picker on Android, both layouts, a duplicate run, the exact folder action, cold History, and independently observed dates. Physical devices, real WhatsApp input and Play delivery have separate acceptance gates.
+- Progress: the API 36 emulator passed one-time folder setup, both layouts with 11 of 11 files, exact grouping and folder reopen after navigating away, and a duplicate run that retained all original outputs. Physical and Play checks remain open.
+
+## Stage G2 follow-up — 0.2.4 (18) Play testing candidate · 2026-12-10
+
+- Owner authorization: deliver the corrected build to Google Play testing so both testers can update and repeat a real WhatsApp export. Preserve existing signing identity, testing audiences and production app data.
+- Result: version bumped to 0.2.4/code 18; signed production AAB and isolated minified QA APK passed static release policy. Fresh host smoke, 67 JVM, 78 connected tests and both 11/11 synthetic QA save layouts passed. QA outputs and fixture were removed and emulator control restored. See the dated verification entry for exact scope.
+- Play gate: no service account authorized for chatStamp Android Publisher was available. Two local service accounts are tied to a Cloud project with `SERVICE_DISABLED` for the API; the cached OAuth identity lacked publisher scope. **Try another way:** prepare exact bilingual notes and owner Console upload steps in the dedicated release folder. There has been no upload or track activation; Play install and real-export/Gallery acceptance remain open. Keep PR unmerged.

@@ -1,5 +1,9 @@
 # chatStamp — Google Play continuation
 
+## Current checkpoint — 10 December 2026, corrected export 0.2.4 (18)
+
+The signed 0.2.4/code 18 production AAB is ready in `dist/play/release-0.2.4-18/`, with a bilingual release note and exact owner upload steps in its README. Static release validation and isolated minified QA saves in both layouts passed. **It is not uploaded or active on Google Play.** A local credential search found no usable chatStamp Android Publisher service account, and the existing cached OAuth token lacks the required scope. The owner must upload the bundle to Internal testing and, if the friend uses it, promote the same code 18 to the existing Alpha closed track. Verify both track states before testing through Play; do not infer real export or Gallery success from the synthetic QA run.
+
 ## Current checkpoint — 22 November 2026, design pass 0.2.3 (17)
 
 chatStamp **0.2.3/code17**, source `5c1f2e5` (branch

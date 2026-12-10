@@ -1,6 +1,6 @@
 # Android verification
 
-The helpers use Python 3.10+, FFmpeg, FFprobe, and Android SDK platform-tools. Set `ANDROID_HOME` for ADB discovery. Set `ANDROID_SERIAL` when several devices are connected. Choose a fresh `CHATSTAMP_QA_RUN_ID` for each run. The default is `fixture`, and generated files go under `dist/android-verification/<run-id>/`. Use `CHATSTAMP_QA_MEDIA_ROOT` to query a run under Pictures, DCIM, or Movies.
+The helpers use Python 3.10+, FFmpeg, FFprobe, and Android SDK platform-tools. Set `ANDROID_HOME` for ADB discovery. Set `ANDROID_SERIAL` when several devices are connected. Choose a fresh `CHATSTAMP_QA_RUN_ID` for each run. The default is `fixture`, and generated files go under `dist/android-verification/<run-id>/`. The legacy MediaStore readback and cleanup helper defaults to Download. Use `CHATSTAMP_QA_MEDIA_ROOT` for earlier candidates that wrote under Pictures, DCIM, or Movies.
 
 Build a standalone debug APK from the repository root.
 
@@ -81,7 +81,11 @@ python scripts/android-verification/probe.py cleanup
 
 Use the result matrix in [the verification log](../../docs/VERIFICATION.md) to record the dates, capabilities, and destination selected for Stage B. The physical Samsung results and cleanup are required for that decision.
 
-## Stage B app save regression
+## Current app save regression
+
+In the isolated QA build, import the synthetic mixed ZIP from the system picker. Open Save selection and verify that Everything in one folder is selected. Use the Android folder picker to grant access to `Internal storage/chatStamp`, creating that folder if needed. Save and open the exact export parent from Results. Confirm the selected files and physical files agree. Repeat with the same archive and layout to check that Skip existing reuses the output files. Repeat again with Separate by file type to check the sibling subfolders, category icons and the parent path reported by Open folder. Inspect date readback and Gallery order separately. Clean up only this run's files and the QA package.
+
+## Historical Stage B MediaStore save regression
 
 Build and inspect the QA APK using the commands above. Confirm min SDK 30, target SDK 36, and no broad storage permissions. With only the test handset connected, the checked QA binary can also be installed and launched through Expo.
 
@@ -92,7 +96,7 @@ python scripts/android-verification/fixtures.py --skip-large --gallery-five
 python scripts/android-verification/device.py prepare mixed
 ```
 
-In Settings, enable Always use message date and keep the default Android media folders. Choose the generated mixed ZIP through the Android picker and save all five media attachments. In Results, check the date outcomes and the Open in Gallery action. Verify the actual file timestamps and indexed values.
+In Settings, enable Always use message date and keep the default chatStamp folder. Choose the generated mixed ZIP through the Android picker and save all five media attachments. In Results, check the date outcomes, Open folder and Open in Gallery actions. Verify the actual file timestamps and indexed values.
 
 ```powershell
 python scripts/android-verification/media-evidence.py --assert-gallery-five

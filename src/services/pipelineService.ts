@@ -1,4 +1,4 @@
-import type { AppSettings, CompletionSummary, ExtractedMediaFile, MediaTypeSelection, ProcessingProgress, SaveFileResult } from '../types/media';
+import type { AppSettings, CompletionSummary, ExportLayout, ExtractedMediaFile, MediaTypeSelection, ProcessingProgress, SaveFileResult } from '../types/media';
 import { hasVerifiedSourceDate } from '../lib/dateEvidence';
 import { getMimeTypeForMedia } from '../lib/mediaClassifier';
 import { getSelectedSaveCandidates } from '../store/selectionLogic';
@@ -25,19 +25,20 @@ export type RunSavePipelineParams = {
   chatFolderName?: string;
   folderLabels?: OutputFolderLabels;
   settings?: AppSettings;
+  exportLayout?: ExportLayout;
   onProgress?: (progress: ProcessingProgress) => void;
 };
 
 export async function runSavePipeline({
   files, selectedSenders, selectedMediaTypes, selectedFileIds,
-  archiveFingerprint, sourceUri, operationId = createOperationId('save'), workingDirectory, chatName, chatFolderName, folderLabels, settings, onProgress,
-  notificationTitle = 'chatStamp', notificationCancelLabel = ''
+  archiveFingerprint, sourceUri, operationId = createOperationId('save'), workingDirectory, chatName, chatFolderName, folderLabels, settings, exportLayout, onProgress,
+  notificationTitle = 'ChatStamp', notificationCancelLabel = ''
 }: RunSavePipelineParams): Promise<CompletionSummary> {
   const selected = getSelectedSaveCandidates(files, selectedSenders, selectedMediaTypes, selectedFileIds);
   const organization = settings?.outputOrganization ?? defaultOutputOrganization;
   const labels = { ...(folderLabels ?? legacyOutputFolderLabels) };
-  const treeUri = settings?.saveDestinationMode === 'custom-folder' ? settings.customFolder?.treeUri : undefined;
-  if (settings?.saveDestinationMode === 'custom-folder' && !treeUri) {
+  const treeUri = settings?.saveDestinationMode === 'custom-folder' ? settings.customFolder?.treeUri : settings?.defaultFolder?.treeUri;
+  if ((settings?.saveDestinationMode === 'custom-folder' || exportLayout) && !treeUri) {
     throw new PipelineError('PERMISSION_LOST');
   }
 
@@ -73,7 +74,7 @@ export async function runSavePipeline({
     treeUri,
     duplicateHandling: organization.duplicateHandling,
     timestampFolder: organization.createExportTimestampFolder,
-    organizationMode: organization.mode,
+    organizationMode: exportLayout ?? organization.mode,
     alwaysUseMessageDate: settings?.alwaysUseMessageDate ?? true
   }, onProgress);
 
@@ -101,7 +102,7 @@ export async function runSavePipeline({
 }
 
 export async function summarizeNativeSave(
-  nativeResult: Pick<NativeSaveMediaResult, 'mode'> & { results: Omit<SaveFileResult, 'dateCorrectionVerified' | 'galleryMaySortByImportTime'>[] },
+  nativeResult: Pick<NativeSaveMediaResult, 'mode' | 'folderTreeUri'> & { results: Omit<SaveFileResult, 'dateCorrectionVerified' | 'galleryMaySortByImportTime'>[] },
   workingDirectory?: string, totalFiles = nativeResult.results.length,
   selectedFiles = nativeResult.results.length
 ): Promise<CompletionSummary> {
@@ -117,7 +118,7 @@ export async function summarizeNativeSave(
 
   const cacheCleared = failed === 0 && cancelled === 0 && await clearWorkingDirectory(workingDirectory);
   const firstOutput = results.find((result) => result.ok && isVisual(result)) ?? results.find((result) => result.ok);
-  return buildSaveSummary({
+  return { ...buildSaveSummary({
     totalFiles,
     selectedFiles,
     saved: saved.length,
@@ -132,9 +133,9 @@ export async function summarizeNativeSave(
     mayShowImportTime: saved.filter((result) => result.galleryMaySortByImportTime).length,
     cacheCleared,
     saveMethod: nativeResult.mode,
-    outputDirectory: firstOutput?.outputDirectory,
+    outputDirectory: firstOutput?.exportDirectory ?? firstOutput?.outputDirectory,
     results
-  });
+  }), ...(nativeResult.folderTreeUri ? { folderTreeUri: nativeResult.folderTreeUri } : {}) };
 }
 
 function isVisual(result: Pick<SaveFileResult, 'mediaType'>): boolean {

@@ -19,9 +19,13 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
 private const val OPEN_DOCUMENT_TREE_REQUEST = 9401
+internal const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+internal fun isChatStampRoot(uri: Uri): Boolean = uri.authority == EXTERNAL_STORAGE_AUTHORITY &&
+  runCatching { DocumentsContract.getTreeDocumentId(uri).equals("primary:chatStamp", ignoreCase = true) }.getOrDefault(false)
 
 class ChatStampModule : Module() {
-  private var pendingFolderPromise: Promise? = null
+  private data class FolderRequest(val promise: Promise, val chatStampRoot: Boolean)
+  private var pendingFolderRequest: FolderRequest? = null
   private var thumbnails: ThumbnailManager? = null
 
   private val context: Context
@@ -84,19 +88,36 @@ class ChatStampModule : Module() {
     AsyncFunction("listStoreFilesAsync") { prefix: String -> nativeCallSync { LocalJsonStore(context).list(prefix) } }
     AsyncFunction("deleteStoreFileAsync") { name: String -> nativeCallSync { LocalJsonStore(context).delete(name) } }
 
-    AsyncFunction("openOutputFolderPickerAsync") { promise: Promise ->
-      if (pendingFolderPromise != null) {
+    AsyncFunction("openOutputFolderPickerAsync") { chatStampRoot: Boolean, promise: Promise ->
+      if (pendingFolderRequest != null) {
         promise.reject("ERR_FOLDER_PICKER_BUSY", "A folder picker is already open.", null)
         return@AsyncFunction
       }
-      pendingFolderPromise = promise
+      pendingFolderRequest = FolderRequest(promise, chatStampRoot)
       val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+        putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        if (chatStampRoot) {
+          putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:"))
+        }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
       }
-      appContext.throwingActivity.startActivityForResult(intent, OPEN_DOCUMENT_TREE_REQUEST)
+      try {
+        appContext.throwingActivity.startActivityForResult(intent, OPEN_DOCUMENT_TREE_REQUEST)
+      } catch (error: Exception) {
+        pendingFolderRequest = null
+        promise.reject("ERR_FOLDER_PICKER_UNAVAILABLE", "Android's folder picker is unavailable.", error)
+      }
+    }
+    AsyncFunction("hasOutputFolderAccessAsync") Coroutine { treeUri: String ->
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+          val uri = Uri.parse(treeUri)
+          hasPersistedPermission(uri) && DocumentFile.fromTreeUri(context, uri)?.isDirectory == true
+        }.getOrDefault(false)
+      }
     }
 
     AsyncFunction("openFolderTargetAsync") { target: FolderTarget ->
@@ -128,16 +149,21 @@ class ChatStampModule : Module() {
     }
 
     OnActivityResult { _, (requestCode, resultCode, intent) ->
-      if (requestCode != OPEN_DOCUMENT_TREE_REQUEST || pendingFolderPromise == null) return@OnActivityResult
-      val promise = pendingFolderPromise
-      pendingFolderPromise = null
+      if (requestCode != OPEN_DOCUMENT_TREE_REQUEST) return@OnActivityResult
+      val request = pendingFolderRequest ?: return@OnActivityResult
+      pendingFolderRequest = null
+      val promise = request.promise
 
       if (resultCode != Activity.RESULT_OK || intent?.data == null) {
-        promise?.resolve(null)
+        promise.resolve(null)
         return@OnActivityResult
       }
 
       val uri = intent.data!!
+      if (request.chatStampRoot && !isChatStampRoot(uri)) {
+        promise.reject("ERR_CHATSTAMP_FOLDER_REQUIRED", "Choose the ChatStamp folder in internal storage.", null)
+        return@OnActivityResult
+      }
       val flags = intent.flags and (
         Intent.FLAG_GRANT_READ_URI_PERMISSION or
           Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
@@ -152,7 +178,7 @@ class ChatStampModule : Module() {
         // Some providers grant transient access only. Return the folder so JS can surface the limitation.
       }
 
-      promise?.resolve(
+      promise.resolve(
         mapOf(
           "treeUri" to uri.toString(),
           "displayName" to readableTreeName(uri),
@@ -230,14 +256,17 @@ class ChatStampModule : Module() {
   }
 
   private fun tryOpenDirectoryUri(uri: Uri): Boolean {
+    // Reopening an identical URI must not resume a file manager task that navigated elsewhere.
+    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
+      Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
     val attempts = listOf(
       Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(flags)
       },
       Intent(Intent.ACTION_VIEW).apply {
         data = uri
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(flags)
       }
     )
     return attempts.any { tryStartActivity(it) }
@@ -261,7 +290,7 @@ class ChatStampModule : Module() {
     val relativePath = normalized.removePrefix(prefix).trim('/')
     val documentId = if (relativePath.isBlank()) "primary:" else "primary:$relativePath"
     return runCatching {
-      DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", documentId)
+      DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, documentId)
     }.getOrNull()
   }
 
@@ -284,7 +313,7 @@ class ChatStampModule : Module() {
       }
     }.apply {
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      clipData = ClipData.newUri(context.contentResolver, "chatStamp", uris.first()).also { clip ->
+      clipData = ClipData.newUri(context.contentResolver, "ChatStamp", uris.first()).also { clip ->
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
       }
     }
