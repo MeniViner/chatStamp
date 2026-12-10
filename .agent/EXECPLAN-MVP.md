@@ -966,3 +966,9 @@ New selected masters,exports,prompts,mechanical tool,asset checks and a concise 
 - Use a single named export folder by default. The grouped option creates separate type folders and displays icons in the layout sheet and Results. A name collision between distinct archive/layout profiles gets a numbered folder. Retry keeps the selected layout and checks destination access again.
 - Verify the picker on Android, both layouts, a duplicate run, the exact folder action, cold History, and independently observed dates. Physical devices, real WhatsApp input and Play delivery have separate acceptance gates.
 - Progress: the API 36 emulator passed one-time folder setup, both layouts with 11 of 11 files, exact grouping and folder reopen after navigating away, and a duplicate run that retained all original outputs. Physical and Play checks remain open.
+
+## Stage G2 follow-up — 0.2.4 (18) Play testing candidate · 2026-12-10
+
+- Owner authorization: deliver the corrected build to Google Play testing so both testers can update and repeat a real WhatsApp export. Preserve existing signing identity, testing audiences and production app data.
+- Result: version bumped to 0.2.4/code 18; signed production AAB and isolated minified QA APK passed static release policy. Fresh host smoke, 67 JVM, 78 connected tests and both 11/11 synthetic QA save layouts passed. QA outputs and fixture were removed and emulator control restored. See the dated verification entry for exact scope.
+- Play gate: no service account authorized for chatStamp Android Publisher was available. Two local service accounts are tied to a Cloud project with `SERVICE_DISABLED` for the API; the cached OAuth identity lacked publisher scope. **Try another way:** prepare exact bilingual notes and owner Console upload steps in the dedicated release folder. There has been no upload or track activation; Play install and real-export/Gallery acceptance remain open. Keep PR unmerged.
