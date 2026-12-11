@@ -1706,3 +1706,11 @@ The owner planned to repeat a WhatsApp export next week and wanted the picker to
 A clean save records the export day and moves the remembered start to the newest selected media day (not past today); partial or cancelled saves record only the export day. Recording is isolated from save completion, so a settings failure cannot block cleanup. Persistence is bounded to 24 chats and all stored values are validated when settings load.
 
 Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint and **127 Python tests**. The lint run needed an explicit ignore for the local nested `.claude/worktrees` checkout. Device interaction and signed release verification remain to be recorded.
+
+## 2026-12-11 — Play testing candidate 0.2.6 (20)
+
+The owner repeated the export workflow and asked the picker to start at a chosen date while remembering earlier choices. The release keeps the remembered lower-bound date and sort direction per chat, with presets, history fallback and explicit clears; the feature evidence is in the preceding entry. The app, native module and release verifier now identify 0.2.6/code 20, and the signed AAB plus bilingual notes are in `dist/play/release-0.2.6-20/`.
+
+**Try another way:** the Python release-verifier suite had hard-coded code 19 and version 0.2.5 defaults, so the bump failed nine cases. Those fixtures now derive the expected code from `CURRENT_VERSION_CODE` and use the current name, so the suite follows the production identity instead of duplicating it. The QA minified APK was verified with an explicit `.qa` package expectation after the production default rejected it.
+
+Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint and **127 Python tests**; native results recorded 67 JVM and 78 connected API 36 tests. On the emulator, **Last 7 days** reduced 11 files to one 11 December 2026 file, the 1-file save completed cleanly, and reopening the sheet showed **Today** selected because the stored cutoff advanced to the newest saved media day; **Show all** then cleared it and a cold re-import still showed all 11 files. The Android Publisher API set Internal testing and Alpha to 0.2.6 (20) `completed`; a separate readback confirmed both. Physical handsets, real exports, Gallery order, Play review/availability and actual 16 KiB execution remain open.
