@@ -11,6 +11,8 @@ import { runSavePipeline, summarizeNativeSave } from './pipelineService';
 import { asPipelineError, PipelineError } from '../lib/pipelineErrors';
 import { createOperationId, isTerminalProgress } from '../lib/operationProgress';
 import { displayOutputChatName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
+import { todayDayKey } from '../lib/dateKeys';
+import { latestMediaDayKey, withRecordedExport } from '../lib/fileSelectionFilter';
 import type { AppSettings, CompletionSummary, ExportLayout } from '../types/media';
 import i18n from '../i18n';
 import type { TranscriptChoice } from '../lib/transcriptDetection';
@@ -334,6 +336,22 @@ async function finishSave(completion: CompletionSummary, context: {
     folderTreeUri: completion.saveMethod === 'saf-custom-folder' ? completion.folderTreeUri ?? context.folderTreeUri ?? null : null
   }));
   if (folder) await settings.updateSettings({ lastOutputFolder: folder });
+  if (completion.saved > 0) {
+    const now = new Date();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const exportDay = todayDayKey(now, timeZone);
+    const mediaDay = latestMediaDayKey(state.mediaFiles, state.pendingSaveIds ?? state.selectedFileIds, timeZone);
+    const complete = completion.failed === 0 && !completion.cancelled;
+    const advance = complete && mediaDay ? (exportDay && mediaDay > exportDay ? exportDay : mediaDay) : null;
+    const selectionFilters = withRecordedExport(useSettingsStore.getState().settings.selectionFilters ?? {}, context.chatName, {
+      lastExportDay: exportDay, advanceFromTo: advance, nowIso: now.toISOString()
+    });
+    try {
+      await settings.updateSettings({ selectionFilters });
+    } catch (error) {
+      logger.warn('selectionFilterSaveFailed', error);
+    }
+  }
   if (completion.cacheCleared && context.workingDirectory) {
     try {
       await getChatStampNativeModule().releaseImportAsync(

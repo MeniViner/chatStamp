@@ -1640,3 +1640,13 @@ Host checks passed: TypeScript, **1,355 Vitest tests in 124 files**, ESLint over
 On a freshly wiped API 36 emulator, the isolated QA build completed onboarding and imported the synthetic five-media WhatsApp ZIP (six selected rows including `_chat.txt`). The export sheet showed `Download/ChatStamp/chatstamp-qa-saveflow-19-mixed` and the button **Save export**, with no folder prompt. The save reported **6 saved, 0 failed, 0 cancelled**. ADB readback found all six files under `/sdcard/Download/ChatStamp/chatstamp-qa-saveflow-19-mixed/`; `/sdcard/chatStamp` did not exist. The Android Publisher API uploaded code 19 to Internal testing and updated Alpha; both tracks reported 0.2.5 (19) `completed`.
 
 **UNVERIFIED:** physical-handset installs, a real WhatsApp export, Gallery date/order, Play review completion or tester-visible availability, and actual 16 KiB execution. The AAB and release notes are in `dist/play/release-0.2.5-19/`.
+
+## 2026-12-11 — per-chat date filters for repeat exports
+
+The selection screen now remembers a lower-bound message-date filter and sort direction per exported chat in `AppSettings.selectionFilters` (at most 24 chats, newest updates kept). It restores them on the next import of the same chat and offers All, Today, Last 7 days, Last 30 days and Since last export presets. An active-filter row shows the current date range with a one-tap **Show all**; explicit clears are stored as an empty record so the history fallback cannot silently return. A chat with no stored record falls back to the newest saved export in history.
+
+After a clean successful save, the coordinator records the export day and advances the remembered start to the newest selected media day, clamped to today. A partial or cancelled save records the export day but keeps the prior start. Filter persistence is caught separately, so it cannot block completion or cache cleanup.
+
+Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint over the repository, and **127 Python tests**. New tests cover calendar day-key validation and DST-safe arithmetic, normalization and the 24-chat cap, apply/clear/export transitions, history fallback, settings round-trips, screen restore/preset/clear behavior and coordinator partial-save handling. The lint rerun excludes the pre-existing local `.claude/worktrees` checkout.
+
+**UNVERIFIED:** installation and touch interaction on a device, and the signed release artifacts for this change.

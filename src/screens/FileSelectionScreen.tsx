@@ -6,9 +6,12 @@ import { usePipelineStore } from '../store/pipelineStore';
 import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { formatSourceDate } from '../lib/dateEvidence';
+import { addDaysToDayKey, dayKeyAt, formatDayKey, isValidDayKey, todayDayKey } from '../lib/dateKeys';
+import { selectionFilterFor, lastExportDayFromHistory, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
+import { logger } from '../lib/logger';
 import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
-import { dayKeyAt, selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
+import { selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
 import { MediaSelectionList, SelectionFooter, type MediaCellItem } from '../components/MediaSelectionList';
 import { MediaViewer, useSharedMediaAudio, useViewerVideoController } from '../components/MediaViewer';
 import { useMediaThumbnails } from '../components/useMediaThumbnails';
@@ -18,6 +21,7 @@ import { authorizeExportDestination, captureSaveIntent, discardImport, startSavi
 import { PrimaryButton } from '../components/AppUi';
 import { ExportLayoutSheet } from '../components/ExportLayoutSheet';
 import { useSettingsStore } from '../store/settingsStore';
+import { useHistoryStore } from '../store/historyStore';
 import type { ExportLayout } from '../types/media';
 import { WizardScreen } from './WizardScreen';
 
@@ -33,8 +37,15 @@ export function FileSelectionScreen() {
   const active = usePipelineStore((state) => state.stage === 'selectFiles');
   const openOverlay = usePipelineStore((state) => state.openOverlayStage);
   const settings = useSettingsStore((state) => state.settings);
+  const updateSettings = useSettingsStore((state) => state.updateSettings);
   const zipName = usePipelineStore((state) => state.zipName), importSummary = usePipelineStore((state) => state.importSummary);
   const toggle = usePipelineStore((state) => state.toggleFile), setSelection = usePipelineStore((state) => state.setSelectedFiles);
+  const historyItems = useHistoryStore((state) => state.items);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const chatName = outputChatName(zipName);
+  const rememberedFilter = selectionFilterFor(settings.selectionFilters, chatName);
+  const historyLastExportDay = lastExportDayFromHistory(historyItems, chatName, timeZone);
+  const initialFrom = rememberedFilter ? rememberedFilter.from : historyLastExportDay ?? '';
   const [query, setQuery] = React.useState(''), [tab, setTab] = React.useState<Tab>('all');
   const [search, setSearch] = React.useState(false), [filters, setFilters] = React.useState(false), [discard, setDiscard] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
@@ -45,9 +56,9 @@ export function FileSelectionScreen() {
   const alternateLayout = configuredLayout === 'by-sender' || configuredLayout === 'by-sender-and-type' ? configuredLayout : undefined;
   const needsFolder = settings.saveDestinationMode === 'custom-folder' && !settings.customFolder;
   const [senders, setSenders] = React.useState<ReadonlySet<string> | null>(null);
-  const [range, setRange] = React.useState({ from: '', to: '' });
+  const [range, setRange] = React.useState(() => ({ from: initialFrom, to: '' }));
   const [draftRange, setDraftRange] = React.useState(range);
-  const [newest, setNewest] = React.useState(true);
+  const [newest, setNewest] = React.useState(rememberedFilter?.newest ?? true);
   const [currentId, setCurrentId] = React.useState<string | null>(null), [listWidth, setListWidth] = React.useState(dimensions.width - 48);
   const saveReserved = React.useRef(false);
   const saveGeneration = React.useRef(0), alive = React.useRef(true);
@@ -60,22 +71,53 @@ export function FileSelectionScreen() {
     return () => { alive.current = false; generation.current++; };
   }, []);
   const video = useViewerVideoController(), audio = useSharedMediaAudio();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const language = i18n.resolvedLanguage ?? 'en';
+  const today = todayDayKey(new Date(), timeZone);
+  const sevenDaysAgo = today ? addDaysToDayKey(today, -6) : null;
+  const thirtyDaysAgo = today ? addDaysToDayKey(today, -29) : null;
+  const lastExportDay = rememberedFilter?.lastExportDay ?? historyLastExportDay;
   const allItems = React.useMemo<readonly MediaCellItem[]>(() => mediaFiles.filter((file) => isSaveableMediaType(file.mediaType)).map((file) => {
     const rawSender = getMediaSender(file), millis = getMediaSaveTime(file), date = getMediaDateIso(file);
     return { id: file.id, filename: file.filename, uri: file.uri, mediaType: file.mediaType, sourceKind: file.sourceKind, sizeBytes: file.sizeBytes, dateMillis: millis,
       sender: rawSender === UNKNOWN_SENDER ? t('fileSelection.unknownSender') : rawSender === CHAT_TRANSCRIPT_SENDER ? t('picker.transcript') : rawSender,
-      dateLabel: date && Number.isFinite(Date.parse(date)) ? formatSourceDate(date, file.datePrecision, i18n.resolvedLanguage ?? 'en', file.timeZone ?? timeZone) : t('picker.date.missing'),
+      dateLabel: date && Number.isFinite(Date.parse(date)) ? formatSourceDate(date, file.datePrecision, language, file.timeZone ?? timeZone) : t('picker.date.missing'),
       dateBadge: millis === undefined ? 'missing' : isApproximateDate(file) ? 'approximate' : 'known', dayKey: dayKeyAt(millis, file.timeZone ?? timeZone) };
-  }), [mediaFiles, i18n.resolvedLanguage, t, timeZone]);
+  }), [mediaFiles, language, t, timeZone]);
   const senderOptions = React.useMemo(() => [...new Set(allItems.map((item) => item.sender))], [allItems]);
-  const validDate = (value: string) => value === '' || (/^\d{4}-\d{2}-\d{2}$/.test(value) && dayKeyAt(Date.parse(`${value}T12:00:00Z`), 'UTC') === value);
+  const validDate = (value: string) => value === '' || isValidDayKey(value);
   const datesValid = validDate(draftRange.from) && validDate(draftRange.to)
     && (!draftRange.from || !draftRange.to || draftRange.from <= draftRange.to);
   const { from, to } = filters && datesValid ? draftRange : range;
+  const isQuickRange = (day: string | null | undefined) => Boolean(day) && draftRange.to === '' && draftRange.from === day;
+  const activeDateLabel = range.from && range.to
+    ? t('picker.activeRange', { from: formatDayKey(range.from, language), to: formatDayKey(range.to, language) })
+    : range.from ? t('picker.activeFrom', { date: formatDayKey(range.from, language) })
+    : range.to ? t('picker.activeTo', { date: formatDayKey(range.to, language) }) : '';
   function openFilters() {
     setDraftRange(range);
     setFilters(true);
+  }
+  function persistFilter(nextFrom: string, nextNewest: boolean) {
+    if (!updateSettings) return;
+    const next = withAppliedSelectionFilter(settings.selectionFilters ?? {}, chatName, nextFrom, nextNewest, new Date().toISOString());
+    void Promise.resolve(updateSettings({ selectionFilters: next }))
+      .catch((error: unknown) => logger.warn('selectionFilterSaveFailed', error));
+  }
+  function applyFilters() {
+    if (!datesValid) return;
+    setRange(draftRange);
+    persistFilter(draftRange.from, newest);
+    setFilters(false);
+  }
+  function clearDates() {
+    setRange({ from: '', to: '' });
+    setDraftRange({ from: '', to: '' });
+    persistFilter('', newest);
+  }
+  function resetFilters() {
+    setSenders(null); setDraftRange({ from: '', to: '' }); setRange({ from: '', to: '' });
+    setNewest(true); setQuery(''); setTab('all');
+    persistFilter('', true);
   }
   const baseItems = React.useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
@@ -173,7 +215,10 @@ export function FileSelectionScreen() {
           onPress={() => setTab(kind)}>{t(`picker.tabs.${kind}`)} {count}</Chip> : null;
       })}
     </ScrollView>
-    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.rangeHint')}</Text>
+    {range.from || range.to ? <View style={styles.activeFilter}>
+      <Text variant="bodySmall" style={[styles.activeFilterText, { color: theme.colors.onSurfaceVariant }]}>{activeDateLabel}</Text>
+      <Button compact onPress={clearDates} accessibilityLabel={t('picker.clearDates')}>{t('picker.clearDates')}</Button>
+    </View> : <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.rangeHint')}</Text>}
     {importSummary ? <Button compact onPress={() => setSummaryOpen(true)} accessibilityHint={t('picker.importSummary')}>
       {t('picker.matchCoverage', { matched: importSummary.matchedMedia, total: importSummary.matchedMedia + importSummary.unmatchedMedia })}
     </Button> : null}
@@ -183,18 +228,28 @@ export function FileSelectionScreen() {
         playingAudioId={audio.status.playing ? audio.activeId : undefined} onPlayAudio={playAudio} />
     </View>
     {audio.activeId && !currentId ? <View style={styles.inlineAudio}><Text>{t(audio.error ? 'viewer.audioError' : !audio.status.isLoaded ? 'viewer.loading' : 'viewer.audioProgress', { current: Math.floor(audio.status.currentTime), total: Math.floor(audio.status.duration) })}</Text><Button onPress={audio.stop}>{t('viewer.pause')}</Button></View> : null}
-    <PremiumBottomSheet visible={filters} title={t('picker.filters')} onDismiss={() => setFilters(false)} footer={<PrimaryButton onPress={() => { if (datesValid) { setRange(draftRange); setFilters(false); } }} disabled={!datesValid}>{t('picker.apply')}</PrimaryButton>}>
+    <PremiumBottomSheet visible={filters} title={t('picker.filters')} onDismiss={() => setFilters(false)} footer={<PrimaryButton onPress={applyFilters} disabled={!datesValid}>{t('picker.apply')}</PrimaryButton>}>
       <Text variant="titleMedium">{t('picker.senders')}</Text>
       <View style={styles.senderChips}>{senderOptions.map((sender) => <Chip key={sender} selected={!senders || senders.has(sender)} onPress={() => setSenders((old) => {
         const next = new Set(old ?? senderOptions); if (next.has(sender)) next.delete(sender); else next.add(sender); return next;
       })}>{sender}</Chip>)}</View>
       <Text variant="titleMedium">{t('picker.dateRange')}</Text>
+      <View style={styles.senderChips}>
+        <Chip selected={!draftRange.from && !draftRange.to} onPress={() => setDraftRange({ from: '', to: '' })}>{t('picker.rangeAll')}</Chip>
+        {today ? <Chip selected={isQuickRange(today)} onPress={() => setDraftRange({ from: today, to: '' })}>{t('picker.rangeToday')}</Chip> : null}
+        {sevenDaysAgo ? <Chip selected={isQuickRange(sevenDaysAgo)} onPress={() => setDraftRange({ from: sevenDaysAgo, to: '' })}>{t('picker.last7Days')}</Chip> : null}
+        {thirtyDaysAgo ? <Chip selected={isQuickRange(thirtyDaysAgo)} onPress={() => setDraftRange({ from: thirtyDaysAgo, to: '' })}>{t('picker.last30Days')}</Chip> : null}
+        {lastExportDay ? <Chip selected={isQuickRange(lastExportDay)} onPress={() => setDraftRange({ from: lastExportDay, to: '' })}>
+          {t('picker.sinceLastExport', { date: formatDayKey(lastExportDay, language) })}
+        </Chip> : null}
+      </View>
       <TextInput label={t('picker.from')} value={draftRange.from} onChangeText={(value) => setDraftRange(previous => ({ ...previous, from: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.from')} error={!datesValid} />
       <TextInput label={t('picker.to')} value={draftRange.to} onChangeText={(value) => setDraftRange(previous => ({ ...previous, to: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.to')} error={!datesValid} />
       {!datesValid ? <Text accessibilityRole="alert">{t('picker.invalidDate')}</Text> : null}
+      {lastExportDay ? <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.filterMemoryHint')}</Text> : null}
       <Text variant="titleMedium">{t('picker.sort')}</Text>
       <View style={styles.senderChips}><Chip selected={newest} onPress={() => setNewest(true)}>{t('picker.newest')}</Chip><Chip selected={!newest} onPress={() => setNewest(false)}>{t('picker.oldest')}</Chip></View>
-      <Button onPress={() => { setSenders(null); setDraftRange({ from: '', to: '' }); setNewest(true); setQuery(''); setTab('all'); }}>{t('picker.reset')}</Button>
+      <Button onPress={resetFilters}>{t('picker.reset')}</Button>
     </PremiumBottomSheet>
     {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
       settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : DEFAULT_OUTPUT_ROOT}/${
@@ -228,6 +283,8 @@ export function FileSelectionScreen() {
 }
 const styles = StyleSheet.create({
   tabs: { flexGrow: 0, marginVertical: 8 }, tabContent: { gap: 8 }, tab: { borderRadius: 999 }, search: { borderRadius: 999, marginBottom: 4 }, list: { flex: 1 }, senderChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  activeFilter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  activeFilterText: { flexShrink: 1 },
   inlineAudio: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   summary: { gap: 10, paddingBottom: 12 },
   skipped: { minHeight: 64, paddingVertical: 8 },

@@ -45,6 +45,20 @@ describe('settings and history helpers', () => {
     expect(defaultSettings.developerMode).toBe(false);
   });
 
+  it('normalizes remembered start-date filters and keeps explicit clears', () => {
+    const merged = mergeSettings({ selectionFilters: {
+      Chat: { from: '2026-11-01', newest: false, lastExportDay: '2026-12-04', updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      cleared: { from: '', newest: true, updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      invalid: { from: '2026-02-31', newest: true, updatedAtIso: 'not-a-date' }
+    } as never });
+    expect(merged.selectionFilters).toEqual({
+      Chat: { from: '2026-11-01', newest: false, lastExportDay: '2026-12-04', updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      cleared: { from: '', newest: true, updatedAtIso: '2026-12-10T10:00:00.000Z' }
+    });
+    expect(defaultSettings.selectionFilters).toEqual({});
+    expect(mergeSettings({}).selectionFilters).toEqual({});
+  });
+
   it('updates the built-in output root for existing default settings', () => {
     const legacy = '/storage/emulated/0/Pictures/chatStamp';
     expect(mergeSettings({ baseFolder: legacy }).baseFolder).toBe('/storage/emulated/0/Download/ChatStamp');

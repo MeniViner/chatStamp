@@ -576,6 +576,32 @@ describe('pipeline runtime share and foreground-service coordination', () => {
     expect(mocks.addHistory).toHaveBeenCalledOnce(); expect(mocks.native.acknowledgeOperationAsync).toHaveBeenCalledOnce();
   });
 
+  it('remembers the newest exported media day and applies it to the next export of the chat', async () => {
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' });
+    store.getState().setImportResult(imported());
+    store.setState({ mediaFiles: store.getState().mediaFiles.map((file) => ({ ...file, timeZone: 'Asia/Jerusalem' })) });
+    await coordinator.startSaving();
+    expect(mocks.updateSettings).toHaveBeenCalledWith({ selectionFilters: expect.objectContaining({
+      A: expect.objectContaining({ from: '2025-01-02', newest: true,
+        lastExportDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+    }) });
+  });
+
+  it('records the export day but keeps the prior start date after a partial save', async () => {
+    mocks.settings = { ...structuredClone(defaultSettings), selectionFilters: {
+      A: { from: '2025-01-01', newest: true, updatedAtIso: '2025-01-01T10:00:00.000Z' }
+    } };
+    mocks.runSave.mockResolvedValueOnce({ ...completion, failed: 1 });
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' });
+    store.getState().setImportResult(imported());
+    store.setState({ mediaFiles: store.getState().mediaFiles.map((file) => ({ ...file, timeZone: 'Asia/Jerusalem' })) });
+    await coordinator.startSaving();
+    const patch = mocks.updateSettings.mock.calls.map((call) => call[0] as { selectionFilters?: Record<string, unknown> })
+      .find((entry) => entry.selectionFilters);
+    expect(patch?.selectionFilters?.A).toMatchObject({ from: '2025-01-01',
+      lastExportDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  });
+
   it('saves to the automatic ChatStamp folder without a picker when no legacy folder grant exists', async () => {
     store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' }); store.getState().setImportResult(imported());
     const intent = coordinator.captureSaveIntent(); expect(intent).not.toBeNull();

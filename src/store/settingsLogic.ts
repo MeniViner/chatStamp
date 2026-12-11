@@ -1,5 +1,6 @@
 import type { AppSettings, OutputOrganizationMode, OutputOrganizationSettings } from '../types/media';
 import { canonicalSourceTimeZone } from '../lib/dateEvidence';
+import { normalizeSelectionFilters } from '../lib/fileSelectionFilter';
 import { DEFAULT_OUTPUT_ROOT, defaultOutputOrganization } from '../lib/outputOrganization';
 
 export const defaultSettings: AppSettings = {
@@ -18,7 +19,8 @@ export const defaultSettings: AppSettings = {
   developerMode: false,
   showTechnicalLogs: false,
   keepCacheAfterFailedRun: false,
-  lastOutputFolder: null
+  lastOutputFolder: null,
+  selectionFilters: {}
 };
 
 export function mergeSettings(value: Partial<AppSettings> | null | undefined): AppSettings {
@@ -31,7 +33,8 @@ export function mergeSettings(value: Partial<AppSettings> | null | undefined): A
     sourceTimeZone: canonicalSourceTimeZone(value?.sourceTimeZone),
     alwaysUseMessageDate: typeof value?.alwaysUseMessageDate === 'boolean' ? value.alwaysUseMessageDate : true,
     outputOrganization,
-    saveDestinationMode
+    saveDestinationMode,
+    selectionFilters: normalizeSelectionFilters(value?.selectionFilters)
   };
 }
 

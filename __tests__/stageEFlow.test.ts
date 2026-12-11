@@ -4,12 +4,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { FileSelectionScreen } from '../src/screens/FileSelectionScreen';
 import { AppNavigator } from '../src/screens/AppNavigator';
 import { usePipelineStore } from '../src/store/pipelineStore';
-import type { ExtractedMediaFile } from '../src/types/media';
+import { defaultSettings } from '../src/store/settingsLogic';
+import { dayKeyAt } from '../src/lib/dateKeys';
+import type { AppSettings, ExportHistoryItem, ExtractedMediaFile } from '../src/types/media';
 
 const control = vi.hoisted(() => ({
   listeners: [] as (() => boolean)[], width: 411, start: vi.fn(), capture: vi.fn(), authorize: vi.fn(), discard: vi.fn(), cancel: vi.fn(),
   audio: { stop: vi.fn(), release: vi.fn(), play: vi.fn(), status: { playing: false }, activeId: undefined },
-  video: { request: vi.fn(), failClosed: vi.fn() },
+  video: { request: vi.fn(), failClosed: vi.fn() }, updateSettings: vi.fn(), settings: null as unknown as AppSettings,
+  history: [] as ExportHistoryItem[],
 }));
 vi.mock('react-native', () => ({ View: 'View', ScrollView: 'ScrollView', FlatList: 'FlatList',
   useWindowDimensions: () => ({ width: control.width, height: 891, scale: 1, fontScale: 1 }), Keyboard: { dismiss: vi.fn() },
@@ -25,8 +28,12 @@ vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialo
 vi.mock('../src/components/ExportLayoutSheet', () => ({ ExportLayoutSheet: 'ExportLayoutSheet' }));
 vi.mock('../src/store/settingsStore', async () => {
   const { defaultSettings } = await import('../src/store/settingsLogic');
-  return { useSettingsStore: (select: (state: { settings: typeof defaultSettings }) => unknown) => select({ settings: defaultSettings }) };
+  return { useSettingsStore: (select: (state: { settings: AppSettings; updateSettings: typeof control.updateSettings }) => unknown) =>
+    select({ settings: control.settings ?? defaultSettings, updateSettings: control.updateSettings }) };
 });
+vi.mock('../src/store/historyStore', () => ({
+  useHistoryStore: (select: (state: { items: ExportHistoryItem[] }) => unknown) => select({ items: control.history })
+}));
 vi.mock('../src/components/AppUi', async () => {
   const { createElement } = await import('react');
   return { textStyles: { start: {} }, PrimaryButton: 'PrimaryButton', SecondaryButton: 'SecondaryButton', PremiumCard: 'PremiumCard',
@@ -67,6 +74,9 @@ beforeEach(() => {
   control.width = 411; control.listeners.length = 0;
   control.audio.stop.mockReset(); control.audio.play.mockReset(); control.audio.release.mockReset().mockResolvedValue(undefined);
   control.video.request.mockReset(); control.video.failClosed.mockReset();
+  control.updateSettings.mockReset().mockResolvedValue(undefined);
+  control.settings = structuredClone(defaultSettings);
+  control.history = [];
   control.start.mockReset().mockImplementation(async () => usePipelineStore.getState().setStage('saving'));
   control.authorize.mockReset().mockImplementation(async (intent: unknown) => intent);
   control.capture.mockReset().mockImplementation(() => {
@@ -97,6 +107,81 @@ describe('actual Stage E Select and navigator integration', () => {
     expect(renderer.root.findAllByType(host('PremiumBottomSheet')).every((node) => !node.props.visible)).toBe(true);
     expect(find(renderer, 'Chip', textIs('picker.newest')).props.selected).toBe(true);
     expect(find(renderer, 'MediaSelectionList').props.items.map((item: { id: string }) => item.id)).toEqual(['transcript', 'dana-voice', 'eli-photo', 'dana-photo']);
+  });
+
+  it('restores the remembered start date and sort for the same chat', async () => {
+    control.settings = { ...structuredClone(defaultSettings), selectionFilters: {
+      Synthetic: { from: '2019-02-26', newest: false, lastExportDay: '2019-02-26', updatedAtIso: '2026-12-11T10:00:00.000Z' }
+    } };
+    const renderer = await mount();
+    expect(find(renderer, 'Chip', textIs('picker.oldest')).props.selected).toBe(true);
+    expect(find(renderer, 'Text', textIs('picker.activeFrom')).props.children).toContain('picker.activeFrom');
+    expect(find(renderer, 'MediaSelectionList').props.items.map((item: { id: string }) => item.id))
+      .toEqual(['dana-photo', 'eli-photo', 'dana-voice', 'transcript']);
+  });
+
+  it('uses the last saved export from history before a filter was remembered', async () => {
+    control.history = [{
+      id: 'export-history', exportTimestampIso: '2019-02-26T12:00:00.000Z', chatName: 'Synthetic',
+      outputFolderPath: '/storage/emulated/0/Download/ChatStamp/Synthetic', selectedSenders: [],
+      counts: { totalSaved: 3, photos: 1, videos: 0, voice: 0, stickers: 0, documents: 0, failed: 0 },
+      saveMethod: 'scoped-media-store', allFilesHadTimestampsFixed: true
+    }];
+    const renderer = await mount();
+    const expected = dayKeyAt(Date.parse('2019-02-26T12:00:00.000Z'), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(find(renderer, 'TextInput', (node) => node.props.accessibilityLabel === 'picker.from').props.value).toBe(expected);
+    expect(find(renderer, 'Chip', textIs('picker.sinceLastExport'))).toBeDefined();
+    expect(find(renderer, 'Text', textIs('picker.activeFrom'))).toBeDefined();
+  });
+
+  it('keeps an explicit clear instead of re-applying the history cutoff on the next import', async () => {
+    control.history = [{
+      id: 'export-history', exportTimestampIso: '2019-02-26T12:00:00.000Z', chatName: 'Synthetic',
+      outputFolderPath: '/storage/emulated/0/Download/ChatStamp/Synthetic', selectedSenders: [],
+      counts: { totalSaved: 3, photos: 1, videos: 0, voice: 0, stickers: 0, documents: 0, failed: 0 },
+      saveMethod: 'scoped-media-store', allFilesHadTimestampsFixed: true
+    }];
+    control.updateSettings.mockImplementation(async (patch: Partial<AppSettings>) => {
+      control.settings = { ...control.settings, ...patch };
+    });
+    const first = await mount();
+    expect(find(first, 'TextInput', (node) => node.props.accessibilityLabel === 'picker.from').props.value).not.toBe('');
+    await press(find(first, 'Button', textIs('picker.clearDates')));
+    expect(find(first, 'Button', textIs('picker.clearDates'))).toBeUndefined();
+    expect(control.settings.selectionFilters.Synthetic).toMatchObject({ from: '', newest: true });
+    const next = await mount();
+    expect(find(next, 'TextInput', (node) => node.props.accessibilityLabel === 'picker.from').props.value).toBe('');
+    expect(find(next, 'Button', textIs('picker.clearDates'))).toBeUndefined();
+    expect(find(next, 'SelectionFooter').props).toMatchObject({ total: 4, selected: 4 });
+  });
+
+  it('applies a since-last-export start date and remembers it for the chat', async () => {
+    control.settings = { ...structuredClone(defaultSettings), selectionFilters: {
+      Synthetic: { from: '', newest: true, lastExportDay: '2019-02-26', updatedAtIso: '2026-12-11T10:00:00.000Z' }
+    } };
+    const renderer = await mount();
+    await press(find(renderer, 'IconButton', (node) => node.props.accessibilityLabel === 'picker.filters'));
+    await press(find(renderer, 'Chip', textIs('picker.sinceLastExport')));
+    await act(async () => { find(renderer, 'PremiumBottomSheet', (node) => node.props.title === 'picker.filters').props.footer.props.onPress(); });
+    expect(control.updateSettings).toHaveBeenCalledWith({ selectionFilters: expect.objectContaining({
+      Synthetic: expect.objectContaining({ from: '2019-02-26', newest: true, lastExportDay: '2019-02-26' })
+    }) });
+    expect(find(renderer, 'MediaSelectionList').props.items).toHaveLength(4);
+    expect(find(renderer, 'Text', textIs('picker.activeFrom')).props.children).toContain('picker.activeFrom');
+  });
+
+  it('clears a remembered start date from the active-filter row without losing the last export', async () => {
+    control.settings = { ...structuredClone(defaultSettings), selectionFilters: {
+      Synthetic: { from: '2019-02-27', newest: true, lastExportDay: '2019-02-26', updatedAtIso: '2026-12-11T10:00:00.000Z' }
+    } };
+    const renderer = await mount();
+    expect(find(renderer, 'MediaSelectionList').props.items).toHaveLength(0);
+    await press(find(renderer, 'Button', textIs('picker.clearDates')));
+    expect(find(renderer, 'MediaSelectionList').props.items).toHaveLength(4);
+    expect(find(renderer, 'Button', textIs('picker.clearDates'))).toBeUndefined();
+    expect(control.updateSettings).toHaveBeenCalledWith({ selectionFilters: expect.objectContaining({
+      Synthetic: expect.objectContaining({ from: '', newest: true, lastExportDay: '2019-02-26' })
+    }) });
   });
 
   it('applies real case-insensitive search and visible-only clear/select without changing hidden choices', async () => {
@@ -219,6 +304,9 @@ describe('actual Stage E Select and navigator integration', () => {
     expect(find(renderer, 'SelectionFooter').props).toMatchObject({ total: 4, selected: 3 });
     expect(usePipelineStore.getState().selectedFileIds.has('dana-voice')).toBe(false);
     expect(find(renderer, 'TextInput', (node) => node.props.accessibilityLabel === 'picker.from').props.value).toBe('');
+    expect(control.updateSettings).toHaveBeenCalledWith({ selectionFilters: {
+      Synthetic: expect.objectContaining({ from: '', newest: true })
+    } });
   });
 
   it('Back closes viewer, then filters, then asks before discarding; dialog dismissal keeps import intact', async () => {

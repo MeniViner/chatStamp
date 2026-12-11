@@ -132,6 +132,15 @@ export type OutputOrganizationSettings = {
   duplicateHandling: DuplicateHandlingMode;
 };
 
+export type FileSelectionFilter = {
+  from: string;
+  newest: boolean;
+  lastExportDay?: string;
+  updatedAtIso: string;
+};
+
+export type FileSelectionFilterMemory = Record<string, FileSelectionFilter>;
+
 export type PickedFolderResult = {
   treeUri: string;
   displayName?: string | null;
@@ -169,6 +178,7 @@ export type AppSettings = {
   showTechnicalLogs: boolean;
   keepCacheAfterFailedRun: boolean;
   lastOutputFolder?: string | null;
+  selectionFilters: FileSelectionFilterMemory;
 };
 
 export type ExportHistoryItem = {
