@@ -1,11 +1,9 @@
 import React from 'react';
 import { BackHandler, FlatList, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
+import { Button, IconButton, Menu, Snackbar, Text } from 'react-native-paper';
 import { ShareOutputSheet } from '../components/ShareOutputSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { FolderFallbackSheet } from '../components/FolderFallbackSheet';
-import { openFolderBestEffort, openGalleryBestEffort, shouldShowOpenGallery } from '../native/androidIntents';
+import { openExportFolderBestEffort } from '../native/androidIntents';
 import { DateEvidence } from '../components/DateEvidence';
 import { useHistoryStore } from '../store/historyStore';
 import { createdOutputPendingDeletion, historyPresentation } from '../store/historyLogic';
@@ -18,9 +16,11 @@ import { ExpandableTechnicalDetails, FilePathText, IconCircle, PremiumCard, Seco
 import { spacing } from '../theme/designTokens';
 import { formatAppDate } from '../lib/localeDateFormat';
 
-export function HistoryScreen() {
+export function HistoryScreen({ conversationId, onConversation }: { conversationId?: string; onConversation?: (id: string) => void } = {}) {
   const { t } = useTranslation();
-  const items = useHistoryStore((state) => state.items);
+  const allItems = useHistoryStore((state) => state.items);
+  const items = conversationId ? allItems.filter((item) => item.conversationId === conversationId) : allItems;
+  const openLegacyConversation = useHistoryStore((state) => state.openLegacyConversation);
   const deleteHistoryItem = useHistoryStore((state) => state.deleteHistoryItem);
   const deleteCreatedOutputs = useHistoryStore((state) => state.deleteCreatedOutputs);
   const deletingRef = React.useRef(false);
@@ -29,7 +29,7 @@ export function HistoryScreen() {
   const theme = useAppTheme();
   const [deleteRecordId, setDeleteRecordId] = React.useState<string | undefined>();
   const [deleteWithFilesId, setDeleteWithFilesId] = React.useState<string | undefined>();
-  const [folderFallbackItemId, setFolderFallbackItemId] = React.useState<string | undefined>();
+
   const [snackbar, setSnackbar] = React.useState<string | undefined>();
 
   React.useEffect(() => {
@@ -64,7 +64,7 @@ export function HistoryScreen() {
   }
 
   const deleteWithFilesItem = items.find((item) => item.id === deleteWithFilesId);
-  const folderFallbackItem = items.find((item) => item.id === folderFallbackItemId);
+
 
   return (
     <WizardScreen stage="history" title={t('history.title')} subtitle={t('history.subtitle')} onBack={() => closeOverlayStage('welcome')}>
@@ -77,7 +77,14 @@ export function HistoryScreen() {
             item={item}
             onDeleteRecord={() => setDeleteRecordId(item.id)}
             onDeleteWithFiles={() => setDeleteWithFilesId(item.id)}
-            onFallbackNotice={() => setFolderFallbackItemId(item.id)}
+            onConversation={() => {
+              if (item.conversationId) { onConversation?.(item.conversationId); return; }
+              void openLegacyConversation(item.id).then((id) => {
+                if (id) onConversation?.(id);
+                else setSnackbar(t('library.unavailable'));
+              }, () => setSnackbar(t('library.unavailable')));
+            }}
+            onFallbackNotice={() => setSnackbar(t('results.folderManagerUnavailable'))}
             onShareError={setSnackbar}
           />
         )}
@@ -112,32 +119,6 @@ export function HistoryScreen() {
         onConfirm={() => void confirmDeleteWithFiles(deleteWithFilesItem)}
         onDismiss={() => setDeleteWithFilesId(undefined)}
       />
-      {folderFallbackItem ? (
-        <FolderFallbackSheet
-          visible
-          title={t('history.openFolder')}
-          subtitle={t('results.openFolderFallbackTitle')}
-          helperText={t('history.openFolderFallback')}
-          outputFolder={folderFallbackItem.outputFolderPath}
-          canOpenFirstSavedItem={shouldShowOpenGallery(folderFallbackItem.savedFiles?.filter((row) => !row.outputDeleted))}
-          onDismiss={() => setFolderFallbackItemId(undefined)}
-          onRetryOpenFolder={async () => {
-            const outcome = await openHistoryFolder(folderFallbackItem);
-            if (outcome === 'manual-fallback') {
-              setSnackbar(t('history.openFolderFallback'));
-            } else {
-              setFolderFallbackItemId(undefined);
-            }
-          }}
-          onOpenFirstSavedItem={async () => {
-            const outcome = await openGalleryBestEffort(folderFallbackItem.outputFolderPath, folderFallbackItem.savedFiles?.filter((row) => !row.outputDeleted));
-            if (outcome === 'manual-fallback') {
-              setSnackbar(t('results.openGalleryFallback'));
-            }
-          }}
-          onCopied={(message) => setSnackbar(message)}
-        />
-      ) : null}
       <Snackbar visible={Boolean(snackbar)} onDismiss={() => setSnackbar(undefined)} duration={3200}>
         {snackbar}
       </Snackbar>
@@ -150,16 +131,17 @@ function HistoryCard({
   onDeleteRecord,
   onDeleteWithFiles,
   onFallbackNotice,
+  onConversation,
   onShareError
 }: {
   item: ExportHistoryItem;
   onDeleteRecord: () => void;
   onDeleteWithFiles: () => void;
   onFallbackNotice: () => void;
+  onConversation: () => void;
   onShareError: (message: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const theme = useAppTheme();
   const [shareOpen, setShareOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const loadDetails = useHistoryStore((state) => state.loadHistoryDetails);
@@ -186,20 +168,20 @@ function HistoryCard({
         <IconCircle icon={completed ? 'check' : 'alert-outline'} tone={completed ? 'tonal' : 'error'} />
         <View style={styles.headerText}>
           <Text variant="titleMedium" numberOfLines={2} style={[styles.cardTitle, textStyles.start]}>
-            {t('history.saveFrom', { date: formatAppDate(item.exportTimestampIso, i18n.resolvedLanguage ?? 'en') })}
+            {item.chatName}
           </Text>
+          <Text variant="bodySmall">{formatAppDate(item.exportTimestampIso, i18n.resolvedLanguage ?? 'en')}</Text>
           <StatusBadge label={t(presentation.statusKey)} selected={completed} danger={!completed} />
         </View>
-        <View style={styles.headerActions}>
-          <IconButton icon="dots-vertical" size={24} style={styles.iconButton} accessibilityLabel={t('history.actions')}
-            accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen((open) => !open)} />
-        </View>
+        <Menu visible={menuOpen} onDismiss={() => setMenuOpen(false)}
+          anchor={<IconButton icon="dots-vertical" size={24} style={styles.iconButton} accessibilityLabel={t('history.actions')}
+            accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(true)} />}>
+          <Menu.Item leadingIcon="message-text-outline" title={t('library.view')} onPress={() => { setMenuOpen(false); onConversation(); }} />
+          <Menu.Item leadingIcon="delete-outline" title={t('library.removeRecord')} onPress={() => { setMenuOpen(false); onDeleteRecord(); }} />
+          <Menu.Item leadingIcon="delete-forever-outline" title={t('history.deleteFiles')} disabled={!available.some(createdOutputPendingDeletion)}
+            onPress={() => { setMenuOpen(false); onDeleteWithFiles(); }} />
+        </Menu>
       </View>
-      {menuOpen ? <View style={styles.actions}>
-        <Button icon="delete-outline" onPress={() => { setMenuOpen(false); onDeleteRecord(); }}>{t('history.delete')}</Button>
-        <Button icon="delete-forever-outline" disabled={!available.some(createdOutputPendingDeletion)}
-          onPress={() => { setMenuOpen(false); onDeleteWithFiles(); }}>{t('history.deleteFiles')}</Button>
-      </View> : null}
       <Text variant="labelLarge" style={textStyles.start}>
         {t(presentation.descriptionKey, presentation.values)}
       </Text>
@@ -208,23 +190,7 @@ function HistoryCard({
         {t('history.deletionRemaining', { count: failedDeletes })}
       </Text> : null}
       {item.detailsMissing ? <Text variant="bodySmall" style={textStyles.start}>{t('session.detailsMissing')}</Text> : null}
-      <Text variant="bodySmall" style={[textStyles.start, { color: theme.colors.onSurfaceVariant }]}>
-        {t('history.mediaCounts', {
-          photos: item.counts.photos,
-          videos: item.counts.videos,
-          other: Math.max(0, item.counts.totalSaved - item.counts.photos - item.counts.videos)
-        })}
-      </Text>
-      <View style={styles.folderRow}>
-        <MaterialCommunityIcons name="folder-outline" size={16} color={theme.colors.onSurfaceVariant} importantForAccessibility="no" />
-        <Text variant="bodySmall" numberOfLines={1} style={[styles.flex, textStyles.start, { color: theme.colors.onSurfaceVariant }]}>
-          {getFriendlyFolderName(item.outputFolderPath)}
-        </Text>
-      </View>
       <ExpandableTechnicalDetails collapsedTitle={t('history.details')} expandedTitle={t('common.hideTechnicalDetails')}>
-        <Text variant="bodySmall" style={[textStyles.start, { color: theme.colors.onSurfaceVariant }]}>
-          {item.chatName}
-        </Text>
         <FilePathText value={item.outputFolderPath} maxLines={3} />
         {item.savedFiles?.length ? <HistoryEvidence rows={item.savedFiles} /> : null}
       </ExpandableTechnicalDetails>
@@ -252,9 +218,7 @@ function HistoryCard({
 }
 
 function openHistoryFolder(item: ExportHistoryItem) {
-  const folder = item.saveMethod === 'saf-custom-folder' && item.folderTreeUri
-    ? { treeUri: item.folderTreeUri, persistedPermission: true } : null;
-  return openFolderBestEffort(item.outputFolderPath, folder, item.outputDirectory ?? item.outputFolderPath);
+  return openExportFolderBestEffort(item);
 }
 
 function HistoryEvidence({ rows }: { rows: SaveFileResult[] }) {
@@ -275,11 +239,6 @@ function HistoryEvidence({ rows }: { rows: SaveFileResult[] }) {
       <Button disabled={start + pageSize >= rows.length} onPress={() => setPage(start / pageSize + 1)}>{t('viewer.transcriptNextSection')}</Button>
     </View> : null}
   </View>;
-}
-
-function getFriendlyFolderName(path: string): string {
-  const normalized = path.replace(/\\/g, '/');
-  return normalized.split('/').filter(Boolean).pop() ?? path;
 }
 
 const styles = StyleSheet.create({

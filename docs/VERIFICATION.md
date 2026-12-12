@@ -1671,3 +1671,11 @@ Host checks passed: TypeScript, **1,385 Vitest tests in 125 files**, ESLint and 
 Clean Android prebuild; signed four-ABI production AAB (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`) as 0.2.7/code 21. `verify-release.py` PASS: identity 0.2.7/code 21, min30/target36, permissions, backup policy, 16 KiB native alignment, upload certificate `efe36695cfc6a3d9ea8471527103f29e3374322ab09890af41692412d76a66c8`. Android Publisher API uploaded to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`.
 
 **UNVERIFIED:** physical-handset installs, real WhatsApp exports, Gallery date/order, Play review/availability, 16 KiB device execution.
+
+## 2026-12-13 — 0.2.8 verification checkpoint
+
+Focused acceptance verification passed **211 Vitest tests**. TypeScript and ESLint passed. Clean Expo prebuild and signed release bundle build passed. The production AAB is `android/app/build/outputs/bundle/release/app-release.aab`, SHA-256 `99bb250bc1605adff58670f92a4007b33f206be27a9c5724aa2f6169455b045b`, package `com.menis10tec.chatstamp`, version `0.2.8`, code `22`, min SDK 30 and target SDK 36. The merged release manifest contains the locale configuration and no prohibited storage or application-network permissions. `jarsigner` verified the bundle signature and the existing upload certificate remains the configured certificate. The isolated API 36 emulator accepted an in-place QA upgrade from code 21 to code 22 and cold-launched the app. No fatal app exception was observed after the launch.
+
+The full repository Vitest run is not green yet. It reports stale tests that still mock the removed folder fallback, old locale reachability expectations, direct-share mocks without the new local-store bridge, and nested `.claude/worktrees` duplicate suites. Those are separate from the passing 211-test acceptance run and require test-suite cleanup before claiming a clean repository-wide smoke cycle.
+
+**UNVERIFIED:** connected Android instrumentation for code 22, real-export save and cache cleanup, Gallery embedded/indexed dates and order, physical handset RTL and accessibility walkthrough, Play upload/track readback for code 22, Play review/tester visibility, and actual 16 KiB execution.

@@ -47,6 +47,7 @@ export type ExtractedMediaFile = {
   uri: string;
   mediaType: MediaType;
   sourceKind?: 'zip-media' | 'chat-transcript';
+  contentDigest?: string;
   sourcePath?: string;
   modificationTime?: string;
   sizeBytes?: number;
@@ -182,6 +183,7 @@ export type AppSettings = {
 };
 
 export type ExportHistoryItem = {
+  conversationId?: string;
   id: string;
   exportFingerprint?: string;
   detailsMissing?: boolean;
@@ -222,6 +224,8 @@ export type SaveFileResult = {
   destinationKind?: 'media-store' | 'document-provider' | 'legacy-path';
   outputDirectory?: string | null;
   exportDirectory?: string | null;
+  exportDirectoryUri?: string | null;
+  outputDirectoryUri?: string | null;
   groupedByFileType?: boolean;
   mimeType?: string | null;
   verificationReason?: string | null;

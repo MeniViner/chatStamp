@@ -134,9 +134,10 @@ internal class SharedExportImporter(private val context: Context, private val li
               } finally { operation.unregister(sink) }
             }
           } finally { operation.unregister(input) }
-          val details = mapOf("filename" to source.filename, "uri" to Uri.fromFile(destination).toString(),
+          val contentDigest = digest.digest().hex()
+          val details = mapOf("contentDigest" to contentDigest, "filename" to source.filename, "uri" to Uri.fromFile(destination).toString(),
             "sourcePath" to source.filename, "modificationTime" to null, "sizeBytes" to entryBytes)
-          val descriptor = hashDescriptor(source.filename, entryBytes, digest.digest().hex())
+          val descriptor = hashDescriptor(source.filename, entryBytes, contentDigest)
           if (sample == null) media.add(descriptor to details) else {
             val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.IGNORE).onUnmappableCharacter(CodingErrorAction.IGNORE)
             text.add(descriptor to (details + ("sample" to decoder.decode(ByteBuffer.wrap(sample.toByteArray())).toString())))

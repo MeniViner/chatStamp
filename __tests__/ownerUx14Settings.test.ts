@@ -11,10 +11,16 @@ import type { AppSettings, PipelineStage } from '../src/types/media';
 const control = vi.hoisted(() => ({
   rtl: false, persisted: null as string | null, listeners: [] as (() => boolean)[], events: [] as string[],
   write: vi.fn(), read: vi.fn(), folder: vi.fn(), sync: vi.fn(), openURL: vi.fn(), appLanguage: vi.fn(),
-  replay: vi.fn(), clearHistory: vi.fn(), discard: vi.fn(), cleanup: vi.fn(),
+  replay: vi.fn(), clearHistory: vi.fn(), discard: vi.fn(), cleanup: vi.fn(), zones: vi.fn(),
+  hasSystemLanguage: false, platformLanguage: vi.fn(),
 }));
 vi.mock('react-native', () => ({
   View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', StatusBar: 'StatusBar', Linking: { openURL: control.openURL },
+  FlatList: ({ data, renderItem, ListHeaderComponent, ListEmptyComponent }: {
+    data: string[]; renderItem: (item: { item: string }) => React.ReactNode;
+    ListHeaderComponent: React.ReactNode; ListEmptyComponent: React.ReactNode;
+  }) => React.createElement('FlatList', null, ListHeaderComponent, data.length
+    ? data.map((item) => React.createElement(React.Fragment, { key: item }, renderItem({ item }))) : ListEmptyComponent),
   I18nManager: { get isRTL() { return control.rtl; } },
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   BackHandler: { addEventListener: (_name: string, callback: () => boolean) => {
@@ -23,7 +29,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-application', () => ({ nativeApplicationVersion: '0.2.0', nativeBuildVersion: '14' }));
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar', TextInput: 'TextInput', Button: 'Button' }));
+vi.mock('react-native-paper', () => ({ Text: 'Text', Snackbar: 'Snackbar', TextInput: 'TextInput', Button: 'Button', ActivityIndicator: 'ActivityIndicator' }));
 vi.mock('../src/components/BottomSheet', async () => {
   const { createElement } = await import('react');
   return { BottomSheet: ({ children, footer, ...props }: { visible: boolean; children?: React.ReactNode; footer?: React.ReactNode }) =>
@@ -33,7 +39,7 @@ vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialo
 vi.mock('expo-image', () => ({ Image: 'Image' }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidateThumbnail: vi.fn() }));
-// Real list rows (ListGroup/ListItem/NavigationItem/AppLogo) prove targets, labels and chevrons; leaf controls stay inspectable hosts.
+// Real list rows prove targets, labels and chevrons; leaf controls stay inspectable hosts.
 vi.mock('../src/components/AppUi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/components/AppUi')>(),
   InfoRow: 'InfoRow', OptionChoiceCard: 'OptionChoiceCard', PrimaryButton: 'PrimaryButton', SecondaryButton: 'SecondaryButton',
@@ -48,10 +54,16 @@ vi.mock('../src/lib/logger', () => ({ logger: { debug: vi.fn(), warn: vi.fn(), e
 vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (selector: (value: unknown) => unknown) => selector({ clearHistory: control.clearHistory }) }));
 vi.mock('../src/store/onboardingStore', () => ({ useOnboardingStore: (selector: (value: unknown) => unknown) => selector({ requestReplay: control.replay }) }));
 vi.mock('../src/i18n', () => ({ syncI18nLanguage: control.sync }));
-vi.mock('../src/native/appLanguage', () => ({ openAppLanguageSettings: control.appLanguage }));
+vi.mock('../src/native/appLanguage', () => ({
+  openAppLanguageSettings: control.appLanguage,
+  supportsSystemAppLanguage: () => control.hasSystemLanguage,
+  setPlatformAppLanguage: control.platformLanguage
+}));
 vi.mock('../src/native/outputFolderPicker', () => ({ openOutputFolderPicker: control.folder }));
 vi.mock('../src/services/operationCoordinator', () => ({ discardImport: control.discard }));
-vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({ cleanupStaleJobsAsync: control.cleanup }) }));
+vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({
+  cleanupStaleJobsAsync: control.cleanup, getIanaTimeZonesAsync: control.zones
+}) }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ colors: new Proxy<Record<string, string>>({}, { get: () => '#123456' }) }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -71,12 +83,15 @@ beforeEach(async () => {
   control.read.mockImplementation(async () => control.persisted);
   control.write.mockReset().mockImplementation(async (_key: string, value: AppSettings) => { control.persisted = JSON.stringify(value); });
   control.folder.mockReset().mockResolvedValue(null); control.sync.mockReset().mockResolvedValue(false);
-  control.openURL.mockReset().mockResolvedValue(undefined); control.appLanguage.mockReset().mockResolvedValue('opened-system-settings');
+  control.openURL.mockReset().mockResolvedValue(undefined); control.appLanguage.mockReset().mockResolvedValue('opened');
+  control.hasSystemLanguage = false;
+  control.platformLanguage.mockReset().mockResolvedValue(undefined);
+  control.zones.mockReset().mockResolvedValue(['America/New_York', 'Asia/Jerusalem']);
   control.clearHistory.mockReset().mockResolvedValue(undefined);
   control.discard.mockReset().mockImplementation(async () => { control.events.push('discard'); usePipelineStore.getState().reset(); });
   control.cleanup.mockReset().mockImplementation(async () => { control.events.push('cleanup'); });
   usePipelineStore.getState().reset();
-  useLanguageRestartStore.setState({ required: false, promptOpen: false });
+  useLanguageRestartStore.setState({ required: false, promptOpen: false, platformPreference: null });
   useSettingsStore.setState({ settings: structuredClone(defaultSettings), loaded: false, loadError: null });
   await useSettingsStore.getState().loadSettings();
 });
@@ -107,14 +122,14 @@ async function change(renderer: ReactTestRenderer, title: string, value: boolean
 // The version is shown as an LTR-isolated run so "0.2.0 (14)" keeps its order inside RTL rows.
 const version = '\u200e0.2.0 (14)';
 const categoryTitles = ['settings.categories.saving.title', 'settings.language', 'settings.appearance', 'settings.categories.storage.title', 'settings.categories.help.title', 'settings.categories.advanced.title'];
-const categorySummaries = ['saving', 'language', 'appearance', 'storage', 'help', 'advanced'].map((id) => `settings.categories.${id}.summary`);
+const choice = (renderer: ReactTestRenderer, title: string) => find(renderer, 'OptionChoiceCard', (node) => node.props.title === title);
 
 describe('owner UX14 actual Settings category navigation', () => {
   it('opens exactly the category menu and leaves its controls and destructive actions closed', async () => {
     const renderer = await mount();
     const entries = renderer.root.findAllByType(host('Pressable')).filter((node) => node.props.accessibilityRole === 'button');
-    expect(entries.map((node) => node.props.accessibilityLabel)).toEqual([
-      ...categoryTitles.map((title, index) => `${title}, ${categorySummaries[index]}`), `onboarding.appName, ${version}`]);
+    expect(entries.map((node) => node.props.accessibilityLabel)).toEqual(
+      categoryTitles.map((title) => title === 'settings.language' ? `${title}, settings.languageOptions.system` : title));
     expect(renderer.root.findAllByType(host('SettingRow'))).toHaveLength(0);
     expect(renderer.root.findAllByType(host('OptionChoiceCard'))).toHaveLength(0);
     expect(renderer.root.findAllByType(host('ConfirmDialog')).every((node) => !node.props.visible)).toBe(true);
@@ -142,28 +157,31 @@ describe('owner UX14 actual Settings category navigation', () => {
     expect(control.discard).not.toHaveBeenCalled();
   });
 
-  it('accepts a corrected source zone, retains it on reload, and rejects an invalid zone', async () => {
+  it('filters valid source zones in Developer Settings, persists an override, and restores the device zone', async () => {
     const renderer = await mount();
     await enter(renderer, 'settings.categories.saving.title');
-    const field = () => find(renderer, 'TextInput', (node) => node.props.label === 'evidence.zoneInput');
-    const apply = () => find(renderer, 'Button', (node) => node.props.children === 'evidence.applyZone');
+    expect(row(renderer, 'evidence.zoneTitle')).toBeUndefined();
+    await toolbarBack(renderer);
+    await enter(renderer, 'settings.categories.advanced.title');
+    await press(row(renderer, 'evidence.zoneTitle'));
+    const field = () => find(renderer, 'TextInput', (node) => node.props.label === 'evidence.zoneSearch');
     await act(async () => field().props.onChangeText('Invalid/Zone'));
-    expect(apply().props.disabled).toBe(true);
-    await act(async () => field().props.onChangeText('Asia/Jerusalem'));
-    expect(apply().props.disabled).toBe(false);
-    await press(apply());
-    await useSettingsStore.getState().loadSettings();
+    expect(choice(renderer, 'Asia/Jerusalem')).toBeUndefined();
+    expect(control.write).not.toHaveBeenCalled();
+    await act(async () => field().props.onChangeText('Jerusalem'));
+    expect(choice(renderer, 'America/New_York')).toBeUndefined();
+    await press(choice(renderer, 'Asia/Jerusalem'));
+    await act(async () => useSettingsStore.getState().loadSettings());
     expect(useSettingsStore.getState().settings.sourceTimeZone).toBe('Asia/Jerusalem');
-    await act(async () => field().props.onChangeText(''));
-    await press(apply());
+    await press(row(renderer, 'evidence.zoneTitle'));
+    await press(choice(renderer, 'evidence.followDeviceZone'));
     expect(useSettingsStore.getState().settings.sourceTimeZone).toBeUndefined();
   });
 
-  it('opens Help from the About row with the app logo and version', async () => {
+  it('opens one Help and About destination with version and build', async () => {
     const renderer = await mount();
-    const about = row(renderer, 'onboarding.appName');
-    expect(about.findAllByType(host('Image'))).toHaveLength(1);
-    await press(about);
+    expect(row(renderer, 'onboarding.appName')).toBeUndefined();
+    await press(row(renderer, 'settings.categories.help.title'));
     expect(find(renderer, 'WizardScreen').props.title).toBe('settings.categories.help.title');
     expect(find(renderer, 'InfoRow', (node) => node.props.label === 'settings.versionBuild').props.value).toBe(version);
     await hardwareBack(); expect(find(renderer, 'WizardScreen').props.title).toBe('settings.title');
@@ -182,7 +200,7 @@ describe('owner UX14 actual Settings category navigation', () => {
     const entry = row(renderer, 'settings.language');
     // RN Pressable is accessible unless told otherwise: the row is one element exposing role and label.
     expect(entry.props.accessible).not.toBe(false);
-    expect(entry.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'settings.language, settings.categories.language.summary' });
+    expect(entry.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'settings.language, settings.languageOptions.system' });
     expect(entry.findAll((node) => node !== entry && (node.props.accessible === true || typeof node.props.accessibilityRole === 'string'))).toHaveLength(0);
     expect(flatten(entry.props.style({ pressed: false })).minHeight).toBeGreaterThanOrEqual(48);
     expect(flatten(entry.props.style({ pressed: true })).minHeight).toBeGreaterThanOrEqual(48);
@@ -192,8 +210,9 @@ describe('owner UX14 actual Settings category navigation', () => {
   it('dismisses the organization sheet before returning saving→menu→caller', async () => {
     const renderer = await mount();
     await enter(renderer, 'settings.categories.saving.title');
-    await press(find(renderer, 'Pressable', (node) => node.findAllByType(host('Text')).some((text) => text.props.children === 'settings.change')));
-    expect(find(renderer, 'BottomSheet').props.visible).toBe(true);
+    await press(row(renderer, 'settings.folderLayout'));
+    expect(find(renderer, 'BottomSheet', (node) => node.props.title === 'settings.outputOrg').props.visible).toBe(true);
+    expect(choice(renderer, 'settings.organizationModes.by-sender-and-type.title')).toBeDefined();
     await hardwareBack();
     expect(find(renderer, 'BottomSheet').props.visible).toBe(false);
     expect(find(renderer, 'WizardScreen').props.title).toBe('settings.categories.saving.title');
@@ -216,7 +235,8 @@ describe('owner UX14 category controls preserve actual persisted settings/action
   it('persists save policy and appearance changes across category navigation and a real storage reload', async () => {
     const renderer = await mount(); await enter(renderer, 'settings.categories.saving.title');
     await change(renderer, 'settings.alwaysUseMessageDate', false);
-    await change(renderer, 'settings.createExportTimestampFolder', true);
+    await change(renderer, 'settings.createExportTimestampFolder', false);
+    await press(row(renderer, 'settings.duplicateHandling'));
     await press(find(renderer, 'OptionChoiceCard', (node) => node.props.title === 'settings.duplicateModes.keep-both'));
     await toolbarBack(renderer); await enter(renderer, 'settings.appearance');
     const dark = () => find(renderer, 'Pressable', (node) => node.props.accessibilityRole === 'radio' && node.props.accessibilityLabel === 'settings.dark');
@@ -228,7 +248,7 @@ describe('owner UX14 category controls preserve actual persisted settings/action
     await change(renderer, 'settings.dynamicColors', false);
     await act(async () => useSettingsStore.getState().loadSettings());
     expect(useSettingsStore.getState().settings).toMatchObject({ alwaysUseMessageDate: false, appearance: 'dark', useDynamicColors: false,
-      outputOrganization: { createExportTimestampFolder: true, duplicateHandling: 'keep-both' } });
+      outputOrganization: { createExportTimestampFolder: false, duplicateHandling: 'keep-both' } });
     await toolbarBack(renderer); await enter(renderer, 'settings.categories.saving.title');
     expect(find(renderer, 'SettingRow', (node) => node.props.title === 'settings.alwaysUseMessageDate').props.value).toBe(false);
     expect(usePipelineStore.getState().selectedFileIds).toEqual(new Set(['visible', 'hidden']));
@@ -260,13 +280,29 @@ describe('owner UX14 category controls preserve actual persisted settings/action
     await act(async () => useLanguageRestartStore.getState().dismiss());
     await toolbarBack(renderer); await enter(renderer, 'settings.language'); await press(button(renderer, 'languageRestart.now'));
     expect(useLanguageRestartStore.getState().promptOpen).toBe(true);
+    expect(row(renderer, 'settings.openAppLanguageSettings')).toBeUndefined();
+  });
+
+  it('uses the real per-app picker when supported and exposes app choices only when it is unavailable', async () => {
+    control.hasSystemLanguage = true;
+    const renderer = await mount();
+    await enter(renderer, 'settings.language');
+    expect(choice(renderer, 'settings.languageOptions.he')).toBeUndefined();
     await press(row(renderer, 'settings.openAppLanguageSettings'));
     expect(control.appLanguage).toHaveBeenCalledOnce();
+    expect(choice(renderer, 'settings.languageOptions.he')).toBeUndefined();
+    control.appLanguage.mockResolvedValueOnce('unsupported');
+    await press(row(renderer, 'settings.openAppLanguageSettings'));
+    await press(choice(renderer, 'settings.languageOptions.he'));
+    expect(control.platformLanguage).toHaveBeenCalledExactlyOnceWith('he');
+    expect(control.sync).toHaveBeenCalledExactlyOnceWith('he');
+    expect(control.write).not.toHaveBeenCalled();
   });
 
   it('retains custom-folder selection, picker cancellation and persisted reset from the saving category', async () => {
     control.folder.mockResolvedValueOnce({ treeUri: 'content://synthetic/treeA', displayName: 'QA destination', persistedPermission: true });
     const renderer = await mount(); await enter(renderer, 'settings.categories.saving.title');
+    expect(row(renderer, 'settings.resetToDefault')).toBeUndefined();
     await press(row(renderer, 'settings.chooseFolder'));
     expect(useSettingsStore.getState().settings).toMatchObject({ saveDestinationMode: 'custom-folder', customFolder: { treeUri: 'content://synthetic/treeA' } });
     await press(row(renderer, 'settings.chooseFolder'));
@@ -274,13 +310,14 @@ describe('owner UX14 category controls preserve actual persisted settings/action
     await press(row(renderer, 'settings.resetToDefault'));
     await act(async () => useSettingsStore.getState().loadSettings());
     expect(useSettingsStore.getState().settings).toMatchObject({ saveDestinationMode: 'default-accurate-folder', customFolder: null, useDefaultFolder: true });
+    expect(row(renderer, 'settings.resetToDefault')).toBeUndefined();
   });
 
   it('keeps privacy/support, welcome replay and version information reachable from Help', async () => {
     const renderer = await mount(); await enter(renderer, 'settings.categories.help.title');
     await press(row(renderer, 'settings.privacyPolicy')); await press(row(renderer, 'settings.contactSupport'));
     expect(control.openURL.mock.calls).toEqual([['https://meniviner.github.io/chatStamp/privacy-policy.html'], ['mailto:menis10tec@gmail.com']]);
-    expect(row(renderer, 'settings.showWelcomeTourAgain').props.accessibilityLabel).toBe('settings.showWelcomeTourAgain, settings.welcomeTourBody');
+    expect(row(renderer, 'settings.showWelcomeTourAgain').props.accessibilityLabel).toBe('settings.showWelcomeTourAgain');
     await press(row(renderer, 'settings.showWelcomeTourAgain')); expect(control.replay).toHaveBeenCalledOnce();
     expect(find(renderer, 'InfoRow', (node) => node.props.label === 'settings.versionBuild').props.value).toBe(version);
   });

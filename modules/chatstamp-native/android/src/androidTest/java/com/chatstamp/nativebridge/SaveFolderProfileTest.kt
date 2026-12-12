@@ -216,6 +216,52 @@ class SaveFolderProfileTest {
     assertMediaStoreRows("$expectedDirectory/", setOf("retry.txt"))
   }
 
+  @Test fun replaceKeepsAnUnrelatedFileWithTheSameName() = runBlocking {
+    val firstSource = File(job, "notes.txt").apply { writeText("Text from the first message") }
+    val nextSource = File(job, "later/notes.txt").apply {
+      check(parentFile!!.mkdir())
+      writeText("Text from a different message")
+    }
+    val options = options().copy(duplicateHandling = "replace-existing")
+    val first = ScopedSaveItem("first-message", Uri.fromFile(firstSource).toString(), firstSource.name, "document", "text/plain")
+    val next = ScopedSaveItem("next-message", Uri.fromFile(nextSource).toString(), nextSource.name, "document", "text/plain")
+    val firstReceipt = save(listOf(first), options).single()
+    val nextReceipt = save(listOf(next), options).single()
+    assertEquals("saved", firstReceipt["outcome"])
+    assertEquals("saved", nextReceipt["outcome"])
+    assertNotEquals(firstReceipt["insertedUri"], nextReceipt["insertedUri"])
+    for ((source, receipt) in listOf(firstSource to firstReceipt, nextSource to nextReceipt)) {
+      val savedUri = Uri.parse(receipt["insertedUri"] as String)
+      context.contentResolver.openInputStream(savedUri)!!.use { assertArrayEquals(source.readBytes(), it.readBytes()) }
+    }
+    assertMediaStoreRows("Download/ChatStamp/$chat/", setOf("notes.txt", nextReceipt["displayName"] as String))
+  }
+
+  @Test fun aNewImportGetsItsOwnSafeTimestampFolderAndPreservesTheOriginalTargetDate() = runBlocking {
+    val source = File(job, "notes.txt").apply { writeText("Synthetic dated document") }
+    val target = 1_550_219_400_000L
+    val item = ScopedSaveItem("notes", Uri.fromFile(source).toString(), source.name, "document", "text/plain",
+      timestampMillis = target.toDouble(), dateSource = "chat")
+    val options = options().copy(timestampFolder = true)
+    val first = save(listOf(item), options).single()
+    val retry = save(listOf(item), options).single()
+    assertEquals("skipped", retry["outcome"])
+    assertEquals(first["exportDirectory"], retry["exportDirectory"])
+    assertEquals(first["insertedUri"], retry["insertedUri"])
+
+    val nextJob = File(job, "new-import").apply { check(mkdir()) }
+    val nextSource = source.copyTo(File(nextJob, source.name))
+    val next = save(listOf(item.copy(sourceUri = Uri.fromFile(nextSource).toString())),
+      options.copy(workingDirectory = Uri.fromFile(nextJob).toString())).single()
+    assertEquals("saved", next["outcome"])
+    assertNotEquals(first["exportDirectory"], next["exportDirectory"])
+    val safeTimestamp = Regex("Export \\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}-\\d{2}-[0-9a-f]{12}")
+    for (receipt in listOf(first, next)) {
+      assertEquals(target, (receipt["targetTimestampMillis"] as Number).toLong())
+      assertTrue(safeTimestamp.matches((receipt["exportDirectory"] as String).substringAfterLast('/')))
+    }
+  }
+
   @Test fun serviceInputRoundTripsNewLabelsAndAcceptsOldRelativeFolders() {
     val item = ScopedSaveItem("entry", "file:///cache/item", "item.txt", "document", "text/plain", senderName = "Dana",
       timeZone = "Asia/Jerusalem", timeZoneAssumed = true, datePrecision = "minute", messageIndex = 9,
@@ -249,7 +295,9 @@ class SaveFolderProfileTest {
   }
 
   private fun profileFile(options: ScopedSaveOptions): File {
-    val key = identity(options.archiveFingerprint, options.treeUri, chat, options.organizationMode, options.timestampFolder)
+    val profile = listOf(options.archiveFingerprint, options.treeUri, chat, options.organizationMode, options.timestampFolder)
+    val parts = if (options.timestampFolder && options.workingDirectory.isNotBlank()) profile + options.workingDirectory else profile
+    val key = identity(*parts.toTypedArray())
     return File(nativeRecords, "$key.json")
   }
 

@@ -23,7 +23,10 @@
     "confirmedZone": "Selected source time zone: {{zone}}",
     "recordedZone": "Recorded time zone: {{zone}}",
     "zoneTitle": "Source time zone",
-    "zoneHelp": "Choose the time zone used by the phone that exported the chat. Changes apply on the next import. Clear the field to use the device assumption.",
+    "zoneHelp": "Choose the time zone of the phone that exported the chat. This applies to the next import.",
+    "followDeviceZone": "Use device time zone",
+    "zoneSearch": "Search time zones",
+    "noZones": "No matching time zones",
     "zoneInput": "Time zone (e.g. Asia/Jerusalem)",
     "applyZone": "Apply time zone",
     "useDeviceZone": "Confirm {{zone}} for future imports",
@@ -236,16 +239,25 @@
     "recommended": "Recommended",
     "change": "Change",
     "historyCleared": "History cleared.",
-    "saveLocation": "Save Location",
+    "saveLocation": "Current save location",
     "defaultAccurateFolder": "ChatStamp folder in internal storage",
     "defaultAccurateFolderBody": "Saved automatically to the ChatStamp folder inside Download. No folder access approval is needed.",
     "customFolder": "Save to another folder",
     "customFolderBody": "Use Android's folder picker to choose a different destination.",
-    "chooseFolder": "Choose folder",
-    "resetToDefault": "Reset to default",
+    "chooseFolder": "Change folder",
+    "resetToDefault": "Restore default folder",
+    "folderUnavailable": "Choose a folder to restore access",
+    "folderLayout": "Folder layout",
+    "dateInfo": "About exported dates",
+    "folderTree": {
+      "conversation": "Conversation",
+      "datedExport": "Dated export",
+      "sender": "Sender name",
+      "files": "Exported files"
+    },
     "folderPickFailed": "Folder selection failed.",
     "customFolderDateAccuracy": "Custom folder date accuracy",
-    "outputOrg": "Output Organization",
+    "outputOrg": "Export folders",
     "outputOrgSubtitle": "Choose how exported files are arranged inside the destination.",
     "outputOrgFooter": "The organization mode applies to the ChatStamp folder and any folder you choose.",
     "organizationModes": {
@@ -255,22 +267,22 @@
         "example": "ChatStamp/Example chat"
       },
       "by-type": {
-        "title": "All people together, file types separated",
+        "title": "By category",
         "body": "Photos, videos, audio and documents go into separate folders.",
         "example": "ChatStamp/Example chat/Photos"
       },
       "by-sender": {
-        "title": "Separate by sender, everything together per sender",
+        "title": "By sender",
         "body": "Each sender gets one folder with all their files inside it.",
         "example": "ChatStamp/Example chat/Dana"
       },
       "by-sender-and-type": {
-        "title": "Separate by sender, and by type inside each sender",
+        "title": "By sender and category",
         "body": "Each sender gets their own folder, with subfolders for media type.",
         "example": "ChatStamp/Example chat/Dana/Media"
       }
     },
-    "createExportTimestampFolder": "Create export timestamp folder",
+    "createExportTimestampFolder": "Dated folder for each export",
     "duplicateHandling": "Duplicate handling",
     "noExportTimestampFolder": "No export timestamp folder",
     "duplicateModes": {
@@ -292,7 +304,7 @@
     },
     "languageSystemFallback": "Use system settings to change this app language.",
     "languageSettingsFallbackOpened": "Android app-language settings were unavailable, so system settings were opened instead.",
-    "openAppLanguageSettings": "Open app language settings",
+    "openAppLanguageSettings": "Change app language in Android",
     "appearance": "Appearance",
     "systemDefault": "System default",
     "light": "Light",
@@ -349,11 +361,11 @@
         "summary": "Temporary files and export history"
       },
       "help": {
-        "title": "Help and app info",
+        "title": "Help & About",
         "summary": "Tour, privacy, support and version"
       },
       "advanced": {
-        "title": "Advanced",
+        "title": "Developer settings",
         "summary": "Developer options and diagnostics"
       }
     }
@@ -361,13 +373,13 @@
   "outputOptions": {
     "duplicateModes": {
       "keep-both": {
-        "body": "Existing files are not deleted or replaced."
+        "body": "Save a separate copy of a selected file."
       },
       "skip-existing": {
-        "body": "If a file already exists, a new copy will not be saved."
+        "body": "Reuse the existing copy when ChatStamp verifies it."
       },
       "replace-existing": {
-        "body": "An existing file with the same name will be replaced."
+        "body": "Replace a verified copy created by ChatStamp. Other files are kept."
       }
     }
   },
@@ -405,6 +417,7 @@
     "openFirstSavedItem": "Open first saved item",
     "openFolder": "Open folder",
     "openFolderFallbackTitle": "Folder opening depends on your device",
+    "folderManagerUnavailable": "The file manager could not open this folder.",
     "openFolderFallback": "Android could not open this folder directly. Use Files to browse to the destination.",
     "shareOutputFiles": "Share files",
     "shareSheetTitle": "What to share?",
@@ -478,7 +491,7 @@
     "deleteRecordTitle": "Delete history record?",
     "deleteRecordBody": "This removes the record from the app history. Exported files stay on the device.",
     "deleteFilesTitle": "Delete history and files?",
-    "deleteFilesBody": "Delete the remaining files created by this export? Files selected: {{count}}. The record is removed after all of them are deleted.",
+    "deleteFilesBody": "Delete {{count}} files created by this export? The export record will be kept.",
     "recordDeleted": "History record deleted.",
     "deletionPartial": "Files deleted: {{deleted}}. Failed: {{failed}}. The record was kept for retry.",
     "outputDeleted": "File deleted.",
@@ -587,5 +600,32 @@
         "body": "After sharing, ChatStamp opens and starts reading the export. Wait for file selection, then choose what to save. There is no need to save a file manually."
       }
     }
+  },
+  "library": {
+    "title": "Conversations",
+    "import": "Import WhatsApp export",
+    "search": "Find a conversation",
+    "lastExport": "Last exported message · {{date}}",
+    "emptyTitle": "Your chats will appear here",
+    "emptyBody": "Import a WhatsApp chat export to keep a local copy.",
+    "showingAll": "All files",
+    "showingNew": "New files",
+    "newOnly": "New only",
+    "showAll": "Show all",
+    "identity": "Who are you in this chat?",
+    "identityError": "Could not save your choice.",
+    "view": "View conversation",
+    "unavailable": "The original transcript is unavailable. You can import it again.",
+    "removeConversation": "Remove archived conversation",
+    "removeConversationBody": "Remove the local transcript and its saved-file links? Exported files and export records stay on your device.",
+    "remove": "Remove",
+    "removeRecord": "Remove export record",
+    "mediaUnavailable": "{{filename}} · unavailable",
+    "openMedia": "Open {{filename}}",
+    "outputUnavailable": "This file is unavailable.",
+    "shareSelected": "Share {{count}} files",
+    "shareSelected_one": "Share {{count}} file",
+    "shareSelected_other": "Share {{count}} files",
+    "shareSelected_two": "Share two files"
   }
 }

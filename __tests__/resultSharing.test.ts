@@ -25,7 +25,7 @@ vi.mock('react-native', async () => {
 });
 vi.mock('react-native-paper', async () => {
   const { createElement } = await import('react');
-  return { Button: 'Button', Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: Object.assign(
+  return { Button: 'Button', Text: 'Text', Chip: 'Chip', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: Object.assign(
     ({ children, anchor }: { children?: React.ReactNode; anchor?: React.ReactNode }) => createElement('Menu', {}, anchor, children), { Item: 'MenuItem' }
   ) };
 });
@@ -43,7 +43,6 @@ vi.mock('../src/components/BottomSheet', async () => {
     visible ? createElement('PremiumBottomSheet', { ...props, visible }, children, footer) : null };
 });
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('../src/screens/WizardScreen', async () => {
   const { createElement } = await import('react');
   return { FooterActions: 'FooterActions', WizardScreen: ({ children, footer }: { children?: React.ReactNode; footer?: React.ReactNode }) => createElement('WizardScreen', {}, children, footer) };
@@ -52,7 +51,7 @@ vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (state
 vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (select: (state: unknown) => unknown) => select({ items: control.items, loadHistoryDetails: control.details, deleteCreatedOutputs: control.deleteCreated, deleteHistoryItem: vi.fn() }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ chooseZip: vi.fn(), discardImport: vi.fn(), startSaving: vi.fn() }));
 vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({ shareOutputFilesAsync: control.share, deleteOutputFilesAsync: vi.fn() }) }));
-vi.mock('../src/native/androidIntents', () => ({ openFolderBestEffort: control.folder, openGalleryBestEffort: vi.fn(), openSavedFileBestEffort: vi.fn(), shouldShowOpenGallery: () => true }));
+vi.mock('../src/native/androidIntents', () => ({ openExportFolderBestEffort: control.folder, openGalleryBestEffort: vi.fn(), openSavedFileBestEffort: vi.fn(), shouldShowOpenGallery: () => true }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ colors: new Proxy<Record<string, string>>({}, { get: () => '#123456' }) }) }));
 vi.mock('../src/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -102,13 +101,17 @@ async function mount(screen: 'done' | 'history', results: SaveFileResult[]) {
   return renderer;
 }
 function findButton(root: ReactTestInstance, label: string) {
-  const button = root.findAll((node) => ([host('PrimaryButton'), host('SecondaryButton')].includes(node.type as React.ElementType) && node.props.children === label)
+  const button = root.findAll((node) => ([host('PrimaryButton'), host('SecondaryButton'), host('Chip')].includes(node.type as React.ElementType) && node.props.children === label)
+    || (node.type === host('IconButton') && node.props.accessibilityLabel === label)
     || (node.type === host('Pressable') && node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label))[0];
   expect(button, `Expected visible action: ${label}`).toBeDefined();
   return button;
 }
 function sheet(renderer: ReactTestRenderer) { return renderer.root.findByType(host('PremiumBottomSheet')); }
-function action(renderer: ReactTestRenderer, key: string) { return findButton(sheet(renderer), translation.t(key)); }
+function action(renderer: ReactTestRenderer, key: string) {
+  const root = sheet(renderer);
+  return key === 'results.shareAction' ? root.findByType(host('PrimaryButton')) : findButton(root, translation.t(key));
+}
 async function press(button: ReactTestInstance) { await act(async () => { button.props.onPress(); await flush(); }); }
 function expectRange(renderer: ReactTestRenderer, from: number, to: number, total: number) {
   const label = translation.t('results.shareBatchRange', { from, to, total });
@@ -153,7 +156,6 @@ describe.each(['done', 'history'] as const)('actual %s share entry and user-cont
     expect(control.share).toHaveBeenCalledOnce();
     expect(requestedFilenames(0)).toEqual(files.slice(0, 100).map((file) => file.filename));
     expectRange(renderer, 1, 100, 101);
-    expect(sheet(renderer).findAllByType(host('Text')).some((node) => node.props.children === translation.t('results.shareBatchHint', { limit: 100 }))).toBe(true);
     await flush();
     expect(control.share).toHaveBeenCalledOnce();
     await press(action(renderer, 'results.shareNextBatch'));
@@ -172,7 +174,7 @@ describe.each(['done', 'history'] as const)('actual %s share entry and user-cont
     await translation.changeLanguage(language);
     const files = [...rows(65), ...rows(60, 'video'), ...rows(55, 'voice')];
     const renderer = await mount(screen, files);
-    await press(findButton(sheet(renderer), translation.t('results.shareAll', { count: 180 })));
+    if (screen === 'history') await press(findButton(sheet(renderer), translation.t('results.shareCategory', { label: translation.t('media.plural.voice'), count: 55 })));
     expectRange(renderer, 1, 100, 180);
     await press(action(renderer, 'results.shareAction'));
     expect(requestedFilenames(0)).toEqual(files.slice(0, 100).map((file) => file.filename));
@@ -241,7 +243,7 @@ describe('history actions use the current record', () => {
   it('shows a partial deletion result and keeps the failed record available', async () => {
     const root = await renderHistory(history(rows(2)));
     await press(root.findByProps({ accessibilityLabel: translation.t('history.actions') }));
-    const action = root.findAllByType(host('Button')).find(node => node.props.children === translation.t('history.deleteFiles'))!;
+    const action = root.findAllByType(host('MenuItem')).find(node => node.props.title === translation.t('history.deleteFiles'))!;
     expect(action.props.disabled).toBe(false);
     await press(action);
     const dialog = root.findAllByType(host('ConfirmDialog')).find(node => node.props.visible)!;
@@ -257,23 +259,19 @@ describe('history actions use the current record', () => {
     item.counts.totalSaved = 0; item.counts.photos = 0;
     const root = await renderHistory(item);
     await press(root.findByProps({ accessibilityLabel: translation.t('history.actions') }));
-    expect(root.findAllByType(host('Button')).find(node => node.props.children === translation.t('history.deleteFiles'))!.props.disabled).toBe(true);
+    expect(root.findAllByType(host('MenuItem')).find(node => node.props.title === translation.t('history.deleteFiles'))!.props.disabled).toBe(true);
     expect(root.findAllByType(host('Text')).some(node => node.props.children === translation.t('history.skippedExisting', { count: 2 }))).toBe(true);
   });
 
-  it('includes audio and GIF in Other and forwards the stored folder grant on open and retry', async () => {
+  it('forwards the exact stored folder grant and reports one concise fallback', async () => {
     const item = history([...rows(1, 'audio'), ...rows(1, 'gif')]);
     item.saveMethod = 'saf-custom-folder';
     item.folderTreeUri = 'content://provider/tree/opaque';
     item.outputFolderPath = 'opaque/chatStamp/test';
     const root = await renderHistory(item);
-    expect(root.findAllByType(host('Text')).some(node => node.props.children === translation.t('history.mediaCounts', { photos: 0, videos: 0, other: 2 }))).toBe(true);
     control.folder.mockResolvedValue('manual-fallback');
     await press(findButton(root, translation.t('history.openFolder')));
-    await act(async () => { await root.findByType(host('FolderFallbackSheet')).props.onRetryOpenFolder(); });
-    for (const call of control.folder.mock.calls) {
-      expect(call).toEqual([item.outputFolderPath, { treeUri: item.folderTreeUri, persistedPermission: true }, item.outputFolderPath]);
-    }
-    expect(control.folder).toHaveBeenCalledTimes(2);
+    expect(control.folder).toHaveBeenCalledExactlyOnceWith(item);
+    expect(root.findByType(host('Snackbar')).props.children).toBe(translation.t('results.folderManagerUnavailable'));
   });
 });

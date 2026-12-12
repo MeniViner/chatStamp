@@ -435,7 +435,7 @@ describe('deletion from one export record', () => {
     expect(await repository.readDetails(item([original]).id)).toEqual([original]);
   });
 
-  it('persists partial deletion across restart and retries only the failed output', async () => {
+  it('persists deletion receipts across restart, retries only the failed output and keeps the export history', async () => {
     const storage = new MemoryStorage();
     const repository = new HistoryRepository(storage);
     const second = output({ filename: 'second.jpg', entryId: 'second', insertedUri: secondUri });
@@ -452,7 +452,17 @@ describe('deletion from one export record', () => {
     native.remove.mockResolvedValueOnce({ deleted: 1, failed: 0, results: [{ target: secondUri, deleted: true }] });
     expect(await restarted.deleteCreatedOutputs(record.id, deleteOutputFiles)).toEqual({ deleted: 1, failed: 0 });
     expect(native.remove.mock.lastCall?.[0]).toEqual([expect.objectContaining({ uri: secondUri })]);
-    expect(await restarted.load()).toEqual([]);
+    const cold = new HistoryRepository(storage);
+    expect(await cold.load()).toMatchObject([{ id: record.id, counts: { totalSaved: 2 } }]);
+    expect(await cold.readDetails(record.id)).toMatchObject([
+      { insertedUri: firstUri, outputDeleted: true, outputDeleteFailed: false },
+      { insertedUri: secondUri, outputDeleted: true, outputDeleteFailed: false }
+    ]);
+    native.remove.mockClear();
+    expect(await cold.deleteCreatedOutputs(record.id, deleteOutputFiles)).toEqual({ deleted: 0, failed: 0 });
+    expect(native.remove).not.toHaveBeenCalled();
+    await cold.remove(record.id);
+    expect(await cold.load()).toEqual([]);
   });
 });
 

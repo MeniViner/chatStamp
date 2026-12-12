@@ -45,7 +45,11 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
           throw OperationFailure("PERMISSION_LOST", "Selected folder access expired. Choose it again in Settings.")
         }
         val destination = SaveFolders(context, tree)
-        val recordKey = hash(listOf(archiveFingerprint, tree?.toString(), chat, options.organizationMode, options.timestampFolder))
+        val profile = listOf(archiveFingerprint, tree?.toString(), chat, options.organizationMode, options.timestampFolder)
+        // A retry retains its import directory. A new timestamped export gets its own profile.
+        val recordKey = hash(if (options.timestampFolder && options.workingDirectory.isNotBlank()) {
+          profile + options.workingDirectory
+        } else profile)
         val records = SaveRecords(File(context.filesDir, "chatstamp-store/save-records"), recordKey, options.timestampFolder,
           chat, options.chatFolderName, options.folderLabels, availableFolderName = destination::availableFolderName)
         val root = listOf(records.chatFolderName, records.folder).filter(String::isNotEmpty).joinToString("/")
@@ -61,6 +65,8 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
             val folder = listOf(root, relative).filter(String::isNotEmpty).joinToString("/")
             saveOne(item, options, records, destination.forPath(folder), archiveFingerprint)
               .put("exportDirectory", destination.label(root))
+              .put("exportDirectoryUri", destination.savedDocumentUri(root))
+              .put("outputDirectoryUri", destination.savedDocumentUri(folder))
               .put("groupedByFileType", options.organizationMode == "by-file-type")
           } catch (cancelled: CancellationException) {
             throw cancelled
@@ -103,7 +109,12 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     val filename = cleanFilename(item.filename)
     val existing = folder.existing(filename)
     val replaced = if (options.duplicateHandling == "replace-existing") {
-      previousCopy ?: existing?.takeUnless { it.pending || it.isDirectory }
+      previousCopy?.takeIf { prior ->
+        val digest = completed?.optString("outputDigest").orEmpty()
+        digest.isNotEmpty() && runCatching {
+          resolver.openInputStream(prior.uri)?.use { fingerprint(it) } == digest
+        }.getOrDefault(false)
+      }
     } else null
     val name = if (existing == null) filename else chooseName(folder, filename, hash(listOf(archiveFingerprint, item.entryId)).take(10))
     val input = cacheFile(item.sourceUri)
@@ -125,18 +136,23 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
       uri = created
       records.updateWriting(key, writing.put("uri", created.toString()))
       val output = resolver.openOutputStream(created, "w") ?: throw IOException("Could not open the destination")
-      val copied = tracked(output) { stream -> tracked(prepared.inputStream()) { copy(it, stream, true) } }
+      val outputDigest = MessageDigest.getInstance("SHA-256")
+      val copied = tracked(java.security.DigestOutputStream(output, outputDigest)) { stream -> tracked(prepared.inputStream()) { copy(it, stream, true) } }
       check(copied == prepared.length()) { "The source changed while it was being copied" }
       if (choice.instant != null) runCatching { folder.trySetModified(created, choice.instant) }
-      writing.put("expectedSize", copied).put("timestampSource", choice.source)
+      val outputHash = outputDigest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+      writing.put("outputDigest", outputHash).put("expectedSize", copied).put("timestampSource", choice.source)
         .put("targetTimestampMillis", choice.instant?.toEpochMilli() ?: JSONObject.NULL)
       records.updateWriting(key, writing)
       checkOperation()
       folder.publish(created)
       val result = inspect(item, folder, created, copied, choice, zone)
       published = true
-      result.put("exifWritten", scratch != null && format == MediaTimestamps.Format.EXIF)
+      result.put("outputDigest", outputHash).put("exifWritten", scratch != null && format == MediaTimestamps.Format.EXIF)
         .put("mp4MetadataFixed", scratch != null && format == MediaTimestamps.Format.CONTAINER)
+      if (options.duplicateHandling == "replace-existing" && replaced == null && (existing != null || options.timestampFolder)) {
+        result.put("replacementWarning", "previous-file-kept")
+      }
       records.complete(key, result)
       completedResult = result
       val row = runCatching { folder.read(created) }.getOrNull()
@@ -182,7 +198,12 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
     val row = if (uri != null) folder.read(uri)
     else folder.existing(writing.optString("name"))?.takeIf { it.pending && folder.sharedMedia }
     val size = writing.optLong("expectedSize", -1L)
-    if (row != null && !row.pending && size >= 0 && (row.size == size || row.size < 0) && canRead(row.uri)) {
+    val expectedDigest = writing.optString("outputDigest")
+    val digestMatches = row != null && (expectedDigest.isEmpty() || runCatching {
+      resolver.openInputStream(row.uri)?.use { fingerprint(it) } == expectedDigest
+    }.getOrDefault(false))
+    checkOperation()
+    if (row != null && !row.pending && size >= 0 && (row.size == size || row.size < 0) && canRead(row.uri) && digestMatches) {
       val target = writing.optionalMillis("targetTimestampMillis")
       val choice = MediaTimestamps.DateChoice(target, writing.optString("timestampSource", "none"))
       val context = writing.optJSONObject("dateContext") ?: JSONObject()
@@ -191,9 +212,13 @@ internal class ScopedMediaSaver(private val context: Context, private val operat
       // The completed output was written by the interrupted request. A new import can select a different zone or transcript.
       for (field in echoDateContext(JSONObject(), item).keys()) restored.remove(field)
       for (field in context.keys()) restored.put(field, context.get(field))
+      if (writing.has("outputDigest")) restored.put("outputDigest", writing.getString("outputDigest"))
       records.complete(key, restored)
       folder.remember(row)
       return restored
+    }
+    if (row != null && !row.pending && size >= 0 && expectedDigest.isNotEmpty()) {
+      throw OperationFailure("IO_ERROR", "An interrupted published file did not match its save receipt.")
     }
     if (row != null) {
       check(folder.delete(row.uri)) { "Could not remove an interrupted copy" }
@@ -369,6 +394,8 @@ private class SaveFolders(private val context: Context, private val tree: Uri?) 
     ?: "${Environment.getExternalStorageDirectory().absolutePath}/$downloads"
 
   fun label(relative: String): String = "$rootLabel/$relative"
+
+  fun savedDocumentUri(relative: String): String? = directories[relative]?.uri?.toString()
 
   fun availableFolderName(name: String): String {
     if (tree == null) return name

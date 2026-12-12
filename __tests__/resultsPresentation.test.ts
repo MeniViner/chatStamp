@@ -22,7 +22,6 @@ vi.mock('react-native', async () => {
 });
 vi.mock('react-native-paper', () => ({ Chip: 'Chip', Text: 'Text', Snackbar: 'Snackbar' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('../src/components/BottomSheet', () => ({ PremiumBottomSheet: 'PremiumBottomSheet' }));
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 vi.mock('expo-image', () => ({ Image: 'Image' }));

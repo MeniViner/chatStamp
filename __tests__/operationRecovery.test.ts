@@ -9,6 +9,7 @@ import { defaultSettings } from '../src/store/settingsLogic';
 const control = vi.hoisted(() => ({
   listeners: new Map<string, Set<(event: unknown) => void>>(),
   appListeners: new Set<(value: string) => void>(),
+  files: new Map<string, string>(),
   snapshot: vi.fn(), consume: vi.fn(), cancel: vi.fn(), acknowledge: vi.fn(), cleanup: vi.fn(),
   releaseImport: vi.fn(), releaseSource: vi.fn(), extract: vi.fn(), save: vi.fn(),
   folderAccess: vi.fn(), folderPicker: vi.fn(),
@@ -47,7 +48,11 @@ vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule
   cancelOperationAsync: control.cancel, acknowledgeOperationAsync: control.acknowledge,
   cleanupStaleJobsAsync: control.cleanup, releaseImportAsync: control.releaseImport,
   hasOutputFolderAccessAsync: control.folderAccess, openOutputFolderPickerAsync: control.folderPicker,
-  releaseSourceAsync: control.releaseSource, extractSupportedZipEntriesAsync: control.extract, saveMediaAsync: control.save
+  releaseSourceAsync: control.releaseSource, extractSupportedZipEntriesAsync: control.extract, saveMediaAsync: control.save,
+  readStoreFileAsync: async (name: string) => control.files.get(name) ?? null,
+  writeStoreFileAtomicAsync: async (name: string, contents: string) => { control.files.set(name, contents); },
+  listStoreFilesAsync: async (prefix: string) => [...control.files.keys()].filter((name) => name.startsWith(prefix)),
+  deleteStoreFileAsync: async (name: string) => { control.files.delete(name); }
 }) }));
 vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: Object.assign(
   (select: (state: { settings: AppSettings }) => unknown) => select({ settings: control.settings }),
@@ -65,7 +70,6 @@ vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidat
 vi.mock('../src/components/AppUi', async (importOriginal) => ({ ...await importOriginal<typeof import('../src/components/AppUi')>(),
   MediaThumbnail: 'MediaThumbnail', PrimaryButton: 'PrimaryButton', SecondaryButton: 'SecondaryButton', ExpandableTechnicalDetails: 'ExpandableTechnicalDetails', FilePathText: 'FilePathText' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('../src/components/ShareOutputSheet', () => ({ ShareOutputSheet: 'ShareOutputSheet' }));
 vi.mock('../src/screens/WizardScreen', async () => {
   const { createElement } = await import('react');
@@ -98,7 +102,7 @@ describe('actual runtime recovery, retry UI and asynchronous import ownership', 
 
   beforeEach(async () => {
     vi.resetModules(); vi.clearAllMocks();
-    control.listeners.clear(); control.appListeners.clear();
+    control.listeners.clear(); control.appListeners.clear(); control.files.clear();
     control.settings = structuredClone(defaultSettings);
     control.snapshot.mockReset().mockResolvedValue(null);
     control.consume.mockReset().mockResolvedValue({ received: false });

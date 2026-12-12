@@ -49,6 +49,17 @@ export class HistoryRepository {
     return this.serial(async () => (await this.detail(id))?.results ?? null);
   }
 
+  linkConversation(id: string, conversationId: string): Promise<void> {
+    return this.serial(async () => {
+      const detail = await this.detail(id);
+      if (!detail) return;
+      await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({
+        ...detail, summary: { ...detail.summary, conversationId }
+      }));
+      await this.reconcile();
+    });
+  }
+
   remove(id: string): Promise<void> {
     return this.serial(async () => this.removeRecord(id, await this.reconcile()));
   }
@@ -83,11 +94,7 @@ export class HistoryRepository {
           : { ...row, outputDeleteFailed: true };
       });
       const failed = results.filter(createdOutputPendingDeletion).length;
-      if (failed) {
-        await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ ...detail, results }));
-      } else {
-        await this.removeRecord(id, items);
-      }
+      await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ ...detail, results }));
       return { deleted: pending.length - failed, failed };
     });
   }

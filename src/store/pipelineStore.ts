@@ -14,9 +14,13 @@ import { toggleMediaTypeSelection, toggleSenderSelection } from './selectionLogi
 import { reduceProgress, startOperation } from '../lib/operationProgress';
 import { asPipelineError, type PipelineError } from '../lib/pipelineErrors';
 import { isSaveableMediaType } from '../lib/mediaUi';
+import type { ConversationSession } from './conversationStore';
 import { setIdsSelected, toggleId } from './fileSelectionState';
 
+type ConversationSelection = ConversationSession & { previouslySavedIds: string[] };
+
 export type PipelineState = {
+  conversation?: ConversationSelection;
   stage: PipelineStage;
   overlayReturnStage?: PipelineStage;
   zipUri?: string;
@@ -38,6 +42,7 @@ export type PipelineState = {
   closeOverlayStage: (fallback?: PipelineStage) => void;
   setZip: (zip: { uri: string; name: string }) => void;
   setImportResult: (result: {
+    conversation?: ConversationSelection;
     workingDirectory: string;
     archiveFingerprint: string;
     operationId: string;
@@ -96,17 +101,19 @@ export const usePipelineStore = create<PipelineState>((set) => ({
       return { stage, overlayReturnStage: undefined };
     }),
   setZip: (zip) => set({ zipUri: zip.uri, zipName: zip.name }),
-  setImportResult: ({ workingDirectory, archiveFingerprint, operationId, mediaFiles, importSummary }) =>
+  setImportResult: ({ workingDirectory, archiveFingerprint, operationId, mediaFiles, importSummary, conversation }) =>
     set(() => {
+      const previouslySaved = new Set(conversation?.previouslySavedIds);
       return {
         workingDirectory,
+        conversation,
         archiveFingerprint,
         importOperationId: operationId,
         mediaFiles,
         importSummary,
         selectedSenders: Array.from(new Set(mediaFiles.map(getMediaSender))),
         selectedMediaTypes: { ...defaultMediaTypeSelection },
-        selectedFileIds: new Set(mediaFiles.filter((file) => isSaveableMediaType(file.mediaType)).map((file) => file.id)),
+        selectedFileIds: new Set(mediaFiles.filter((file) => isSaveableMediaType(file.mediaType) && !previouslySaved.has(file.id)).map((file) => file.id)),
         pendingSaveIds: undefined,
         stage: 'selectFiles'
       };
@@ -154,6 +161,7 @@ export const usePipelineStore = create<PipelineState>((set) => ({
   reset: () =>
     set({
       stage: 'welcome',
+      conversation: undefined,
       overlayReturnStage: undefined,
       zipUri: undefined,
       zipName: undefined,

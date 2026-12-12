@@ -11,8 +11,7 @@ import { runSavePipeline, summarizeNativeSave } from './pipelineService';
 import { asPipelineError, PipelineError } from '../lib/pipelineErrors';
 import { createOperationId, isTerminalProgress } from '../lib/operationProgress';
 import { displayOutputChatName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
-import { todayDayKey } from '../lib/dateKeys';
-import { latestMediaDayKey, withRecordedExport } from '../lib/fileSelectionFilter';
+import { archiveImport, prepareConversationExport, persistConversationExport, forgetConversationExport } from '../store/conversationStore';
 import type { AppSettings, CompletionSummary, ExportLayout } from '../types/media';
 import i18n from '../i18n';
 import type { TranscriptChoice } from '../lib/transcriptDetection';
@@ -180,17 +179,36 @@ export async function beginImport(uri: string, name: string, transcriptChoice?: 
           const result = await importWhatsAppZip({ zipUri: uri, zipName: name, operationId: id, transcriptChoice,
             timeZone: useSettingsStore.getState().settings.sourceTimeZone,
             onProgress: (event) => { if (importId === id) usePipelineStore.getState().setProgress(event); } });
-          if (importId === id) usePipelineStore.getState().setImportResult(result);
-          else {
-            cleaningStaleResult = true;
-            staleWorkingDirectory = result.workingDirectory;
-            await getChatStampNativeModule().releaseImportAsync(id, result.workingDirectory,
-              retainedImportSources.has(id) ? '' : uri);
+          staleWorkingDirectory = result.workingDirectory;
+          if (importId === id && result.conversationImport) {
+            const conversation = await archiveImport(result.conversationImport, undefined, (output) =>
+              getChatStampNativeModule().canReadSourceAsync(output.uri)).catch((error: unknown) => {
+                logger.warn('conversationArchiveUnavailable', error);
+                return undefined;
+              });
+            if (importId === id) {
+              usePipelineStore.getState().setImportResult({ ...result, ...(conversation ? { conversation } : {}) });
+              return;
+            }
+          } else if (importId === id) {
+            usePipelineStore.getState().setImportResult(result);
+            return;
           }
+          cleaningStaleResult = true;
+          staleWorkingDirectory = result.workingDirectory;
+          await getChatStampNativeModule().releaseImportAsync(id, result.workingDirectory,
+            retainedImportSources.has(id) ? '' : uri);
         } catch (error) {
           if (cleaningStaleResult) {
             usePipelineStore.setState({ workingDirectory: staleWorkingDirectory, importOperationId: id });
             throw error;
+          }
+          if (staleWorkingDirectory) {
+            try {
+              await getChatStampNativeModule().releaseImportAsync(id, staleWorkingDirectory, retainedImportSources.has(id) ? '' : uri);
+            } catch {
+              usePipelineStore.setState({ workingDirectory: staleWorkingDirectory, importOperationId: id });
+            }
           }
           if (importId !== id) return;
           if (asPipelineError(error).code === 'CANCELLED') usePipelineStore.getState().reset();
@@ -304,6 +322,7 @@ export async function startSaving(intent?: SaveIntent): Promise<void> {
     try {
       // Optional: without it the foreground service still saves, only its progress notification is hidden.
       await requestNotificationPermission().catch(() => undefined);
+      await prepareConversationExport(operationId, initial.conversation);
       const completion = await runSavePipeline({
         files: initial.mediaFiles, selectedSenders: initial.selectedSenders,
         selectedMediaTypes: initial.selectedMediaTypes, selectedFileIds: initial.pendingSaveIds ?? initial.selectedFileIds,
@@ -328,7 +347,9 @@ async function finishSave(completion: CompletionSummary, context: {
   const settings = useSettingsStore.getState();
   const state = usePipelineStore.getState();
   const folder = completion.outputDirectory ?? '';
+  const conversationId = await persistConversationExport(context.operationId, completion);
   await useHistoryStore.getState().addHistoryItem(createExportHistoryItem({
+    ...(conversationId ? { conversationId } : {}),
     completion, files: state.mediaFiles, selectedFileIds: state.pendingSaveIds ?? state.selectedFileIds,
     selectedMediaTypes: state.selectedMediaTypes, selectedSenders: state.selectedSenders,
     chatName: context.chatName, outputFolderPath: folder, archiveFingerprint: context.archiveFingerprint,
@@ -336,22 +357,6 @@ async function finishSave(completion: CompletionSummary, context: {
     folderTreeUri: completion.saveMethod === 'saf-custom-folder' ? completion.folderTreeUri ?? context.folderTreeUri ?? null : null
   }));
   if (folder) await settings.updateSettings({ lastOutputFolder: folder });
-  if (completion.saved > 0) {
-    const now = new Date();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const exportDay = todayDayKey(now, timeZone);
-    const mediaDay = latestMediaDayKey(state.mediaFiles, state.pendingSaveIds ?? state.selectedFileIds, timeZone);
-    const complete = completion.failed === 0 && !completion.cancelled;
-    const advance = complete && mediaDay ? (exportDay && mediaDay > exportDay ? exportDay : mediaDay) : null;
-    const selectionFilters = withRecordedExport(useSettingsStore.getState().settings.selectionFilters ?? {}, context.chatName, {
-      lastExportDay: exportDay, advanceFromTo: advance, nowIso: now.toISOString()
-    });
-    try {
-      await settings.updateSettings({ selectionFilters });
-    } catch (error) {
-      logger.warn('selectionFilterSaveFailed', error);
-    }
-  }
   if (completion.cacheCleared && context.workingDirectory) {
     try {
       await getChatStampNativeModule().releaseImportAsync(
@@ -362,6 +367,7 @@ async function finishSave(completion: CompletionSummary, context: {
   }
   usePipelineStore.getState().setCompletion(completion);
   await getChatStampNativeModule().acknowledgeOperationAsync(context.operationId);
+  await forgetConversationExport(context.operationId).catch((error: unknown) => logger.warn('conversationExportCleanupFailed', error));
 }
 
 export function retryCompletedCleanup(): Promise<void> {

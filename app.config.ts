@@ -1,7 +1,7 @@
 const config = {
   name: 'ChatStamp',
   slug: 'chatstamp',
-  version: '0.2.7',
+  version: '0.2.8',
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'chatstamp',
@@ -9,17 +9,13 @@ const config = {
   assetBundlePatterns: ['**/*'],
   android: {
     package: 'com.menis10tec.chatstamp',
-    versionCode: 21,
+    versionCode: 22,
     allowBackup: false,
     icon: './assets/icon.png',
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/monochrome-icon.png',
       backgroundColor: '#FFFFFF'
-    },
-    locales: {
-      en: './android/app/src/main/res/values/strings.xml',
-      he: './android/app/src/main/res/values-he/strings.xml'
     },
     blockedPermissions: [
       'android.permission.MANAGE_EXTERNAL_STORAGE',

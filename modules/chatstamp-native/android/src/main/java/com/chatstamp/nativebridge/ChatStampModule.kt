@@ -5,10 +5,12 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.Parcelable
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.documentfile.provider.DocumentFile
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -17,6 +19,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.time.ZoneId
 
 private const val OPEN_DOCUMENT_TREE_REQUEST = 9401
 internal const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
@@ -81,12 +84,47 @@ class ChatStampModule : Module() {
     AsyncFunction("cleanupStaleJobsAsync") Coroutine { ->
       nativeCall { NativeOperations.cleanupStaleJobs(context.applicationContext) }
     }
+    AsyncFunction("readSavedTranscriptAsync") Coroutine { value: String ->
+      nativeCall {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+          val source = PreviewFileAccess(context).resolve(value)
+          val cap = 16 * 1024 * 1024
+          if (source.uri.scheme != "content" || !source.filename.endsWith(".txt", ignoreCase = true) ||
+            (source.bytes ?: 0) > cap) null
+          else context.contentResolver.openInputStream(source.uri)?.use { input ->
+            val bytes = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+              val count = input.read(buffer)
+              if (count < 0) break
+              if (bytes.size() + count > cap) return@use null
+              bytes.write(buffer, 0, count)
+            }
+            bytes.toString(Charsets.UTF_8.name())
+          }
+        }
+      }
+    }
     AsyncFunction("readStoreFileAsync") { name: String -> nativeCallSync { LocalJsonStore(context).read(name) } }
     AsyncFunction("writeStoreFileAtomicAsync") { name: String, contents: String ->
       nativeCallSync { LocalJsonStore(context).write(name, contents) }
     }
     AsyncFunction("listStoreFilesAsync") { prefix: String -> nativeCallSync { LocalJsonStore(context).list(prefix) } }
     AsyncFunction("deleteStoreFileAsync") { name: String -> nativeCallSync { LocalJsonStore(context).delete(name) } }
+    AsyncFunction("getIanaTimeZonesAsync") { (ZoneId.getAvailableZoneIds() + "UTC").sorted() }
+    AsyncFunction("getAppLocaleStateAsync") {
+      NativeLanguagePolicy.readPlatformState(context)?.let { mapOf("preference" to it.preference, "language" to it.language) }
+    }
+    AsyncFunction("setAppLocalePreferenceAsync") { preference: String ->
+      NativeLanguagePolicy.setPlatformPreference(context, preference)
+    }
+    AsyncFunction("openAppLocaleSettingsAsync") {
+      if (Build.VERSION.SDK_INT < 33) return@AsyncFunction false
+      val activity = appContext.currentActivity ?: return@AsyncFunction false
+      runCatching {
+        activity.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+      }.isSuccess
+    }
 
     AsyncFunction("openOutputFolderPickerAsync") { chatStampRoot: Boolean, promise: Promise ->
       if (pendingFolderRequest != null) {
@@ -192,25 +230,14 @@ class ChatStampModule : Module() {
   private fun openFolderTarget(target: FolderTarget): Map<String, Any?> {
     val exactUris = buildFolderViewUris(target)
     for (uri in exactUris) {
-      if (tryOpenDirectoryUri(uri)) {
+      if (tryOpenDirectoryUri(uri, target.treeUri != null)) {
         return mapOf("opened" to true, "activity" to "ACTION_VIEW", "attempted" to uri.toString())
       }
     }
 
-    val initialUri = exactUris.firstOrNull()
-    if (initialUri != null && tryOpenDocumentNavigator(initialUri)) {
-      return mapOf(
-        "opened" to false,
-        "reason" to "Android did not allow direct folder opening, so the folder navigator was opened at the closest location.",
-        "activity" to "ACTION_OPEN_DOCUMENT_TREE",
-        "attempted" to initialUri.toString(),
-        "fallbackUsed" to true
-      )
-    }
-
     return mapOf(
       "opened" to false,
-      "reason" to "Android does not guarantee opening arbitrary folders directly.",
+      "reason" to "No file manager accepted this exact directory.",
       "attempted" to (target.documentUri ?: target.treeUri ?: target.path),
       "fallbackUsed" to true
     )
@@ -219,7 +246,8 @@ class ChatStampModule : Module() {
   private fun buildFolderViewUris(target: FolderTarget): List<Uri> {
     val uris = mutableListOf<Uri>()
     target.documentUri?.takeIf { it.isNotBlank() }?.let { value ->
-      runCatching { Uri.parse(value) }.getOrNull()?.let { uris.add(it) }
+      val document = Uri.parse(value)
+      if (DocumentsContract.isDocumentUri(context, document)) uris.add(document)
     }
 
     val treeUri = target.treeUri?.takeIf { it.isNotBlank() }?.let { value ->
@@ -238,6 +266,11 @@ class ChatStampModule : Module() {
       // against the original tree instead of constructing a child document ID.
       val granted = context.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isReadPermission }
       if (!granted) return emptyList()
+      uris.removeAll { uri ->
+        uri.authority != treeUri.authority ||
+          runCatching { DocumentsContract.getTreeDocumentId(uri) != DocumentsContract.getTreeDocumentId(treeUri) ||
+            context.contentResolver.getType(uri) != DocumentsContract.Document.MIME_TYPE_DIR }.getOrDefault(true)
+      }
       if (uris.isEmpty()) runCatching {
         val rootLabel = DocumentsContract.getTreeDocumentId(treeUri).replace(':', '/')
         val path = target.path ?: return@runCatching
@@ -250,33 +283,21 @@ class ChatStampModule : Module() {
         uris.add(folder.uri)
       }
     } else {
+      uris.removeAll { it.authority != EXTERNAL_STORAGE_AUTHORITY }
       target.path?.let { publicFolderDocumentUri(it) }?.let { uris.add(it) }
     }
     return uris.distinctBy { it.toString() }
   }
 
-  private fun tryOpenDirectoryUri(uri: Uri): Boolean {
+  private fun tryOpenDirectoryUri(uri: Uri, grantRead: Boolean): Boolean {
     // Reopening an identical URI must not resume a file manager task that navigated elsewhere.
-    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
+    val flags = Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
       Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-    val attempts = listOf(
-      Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-        addFlags(flags)
-      },
-      Intent(Intent.ACTION_VIEW).apply {
-        data = uri
-        addFlags(flags)
-      }
-    )
-    return attempts.any { tryStartActivity(it) }
-  }
-
-  private fun tryOpenDocumentNavigator(initialUri: Uri): Boolean {
-    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-      putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri)
-    }
-    return tryStartActivity(intent)
+    return tryStartActivity(Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+      addFlags(flags)
+      if (grantRead) addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    })
   }
 
   private fun publicFolderDocumentUri(path: String): Uri? {
@@ -288,7 +309,8 @@ class ChatStampModule : Module() {
     )
     val prefix = prefixes.firstOrNull { normalized.startsWith(it) } ?: return null
     val relativePath = normalized.removePrefix(prefix).trim('/')
-    val documentId = if (relativePath.isBlank()) "primary:" else "primary:$relativePath"
+    if (relativePath.isBlank() || relativePath.split('/').any { it == "." || it == ".." }) return null
+    val documentId = "primary:$relativePath"
     return runCatching {
       DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, documentId)
     }.getOrNull()

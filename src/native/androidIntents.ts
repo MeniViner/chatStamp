@@ -50,3 +50,20 @@ export async function openFolderBestEffort(
   }
   return 'manual-fallback';
 }
+
+export function openExportFolderBestEffort({
+  outputDirectory,
+  outputFolderPath,
+  folderTreeUri,
+  savedFiles
+}: {
+  outputDirectory?: string | null;
+  outputFolderPath?: string | null;
+  folderTreeUri?: string | null;
+  savedFiles?: readonly SaveFileResult[];
+}): Promise<OpenTargetOutcome> {
+  const directory = outputDirectory || outputFolderPath;
+  const exactUri = savedFiles?.find((row) => row.ok && row.exportDirectory === directory && row.exportDirectoryUri)?.exportDirectoryUri;
+  return openFolderBestEffort(directory, folderTreeUri ? { treeUri: folderTreeUri, persistedPermission: true } : null,
+    exactUri ?? directory);
+}

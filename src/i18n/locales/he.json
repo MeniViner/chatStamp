@@ -23,7 +23,10 @@
     "confirmedZone": "אזור הזמן שנבחר למקור: {{zone}}",
     "recordedZone": "אזור הזמן שנרשם: {{zone}}",
     "zoneTitle": "אזור הזמן של השיחה",
-    "zoneHelp": "יש לבחור את אזור הזמן של הטלפון שממנו יוצאה השיחה. השינוי יחול בייבוא הבא. שדה ריק משתמש באזור המכשיר כהערכה.",
+    "zoneHelp": "בחרו את אזור הזמן של הטלפון שממנו יוצאה השיחה. ההגדרה תחול בייבוא הבא.",
+    "followDeviceZone": "אזור הזמן של המכשיר",
+    "zoneSearch": "חיפוש אזור זמן",
+    "noZones": "לא נמצאו אזורי זמן מתאימים",
     "zoneInput": "אזור זמן (למשל Asia/Jerusalem)",
     "applyZone": "החלת אזור הזמן",
     "useDeviceZone": "שימוש באזור {{zone}} בייבואים הבאים",
@@ -236,16 +239,25 @@
     "recommended": "מומלץ",
     "change": "שינוי",
     "historyCleared": "היסטוריית הפעולות נוקתה בהצלחה.",
-    "saveLocation": "יעד שמירה",
+    "saveLocation": "מקום השמירה הנוכחי",
     "defaultAccurateFolder": "תיקיית ChatStamp באחסון הפנימי",
     "defaultAccurateFolderBody": "הקבצים נשמרים אוטומטית בתיקיית ChatStamp שבתוך Download. אין צורך לאשר גישה לתיקייה.",
     "customFolder": "שמירה בתיקייה אחרת",
     "customFolderBody": "שימוש במנהל הקבצים של אנדרואיד לבחירת יעד שמירה חלופי.",
-    "chooseFolder": "בחירת תיקייה",
-    "resetToDefault": "איפוס לברירת מחדל",
+    "chooseFolder": "שינוי תיקייה",
+    "resetToDefault": "חזרה לתיקיית ברירת המחדל",
+    "folderUnavailable": "בחרו תיקייה כדי לחדש את הגישה",
+    "folderLayout": "סידור תיקיות",
+    "dateInfo": "על תאריכי הקבצים",
+    "folderTree": {
+      "conversation": "שיחה",
+      "datedExport": "ייצוא לפי תאריך",
+      "sender": "שם השולח",
+      "files": "קבצים מיוצאים"
+    },
     "folderPickFailed": "בחירת התיקייה נכשלה.",
     "customFolderDateAccuracy": "רמת דיוק התאריכים בתיקייה המותאמת",
-    "outputOrg": "ארגון תוצרי הייצוא",
+    "outputOrg": "תיקיות הייצוא",
     "outputOrgSubtitle": "הגדרת האופן שבו יאורגנו הקבצים המיוצאים בתוך תיקיית היעד.",
     "outputOrgFooter": "סידור הקבצים חל על תיקיית ChatStamp ועל כל תיקייה שתבחרו.",
     "organizationModes": {
@@ -255,22 +267,22 @@
         "example": "ChatStamp/שיחת הדוגמה"
       },
       "by-type": {
-        "title": "חלוקה לפי סוגי קבצים",
+        "title": "לפי קטגוריה",
         "body": "התמונות, הסרטונים, השמע והמסמכים יישמרו בתיקיות נפרדות.",
         "example": "ChatStamp/שיחת הדוגמה/תמונות"
       },
       "by-sender": {
-        "title": "חלוקה לפי שולחים",
+        "title": "לפי שולח",
         "body": "יצירת תיקייה נפרדת לכל שולח, המרכזת את כל הקבצים ששלח.",
         "example": "ChatStamp/שיחת הדוגמה/דנה"
       },
       "by-sender-and-type": {
-        "title": "חלוקה משולבת: שולחים וסוגי קבצים",
+        "title": "לפי שולח וקטגוריה",
         "body": "יצירת תיקייה לכל שולח, ובתוכה חלוקה פנימית לתת-תיקיות לפי סוגי המדיה.",
         "example": "ChatStamp/שיחת הדוגמה/דנה/מדיה"
       }
     },
-    "createExportTimestampFolder": "יצירת תיקייה הנושאת את חותמת זמן הייצוא",
+    "createExportTimestampFolder": "תיקייה עם תאריך לכל ייצוא",
     "duplicateHandling": "התמודדות עם קבצים כפולים",
     "noExportTimestampFolder": "ללא יצירת תיקיית חותמת זמן לייצוא",
     "duplicateModes": {
@@ -292,7 +304,7 @@
     },
     "languageSystemFallback": "יש להשתמש בהגדרות המערכת כדי לשנות את שפת התצוגה של האפליקציה.",
     "languageSettingsFallbackOpened": "הגדרות השפה הפנימיות לא היו זמינות, ולכן נפתחו הגדרות המערכת הרלוונטיות.",
-    "openAppLanguageSettings": "פתיחת הגדרות השפה",
+    "openAppLanguageSettings": "שינוי שפת האפליקציה בהגדרות Android",
     "appearance": "עיצוב ותצוגה",
     "systemDefault": "עיצוב המערכת (ברירת מחדל)",
     "light": "ערכת נושא בהירה",
@@ -349,11 +361,11 @@
         "summary": "קבצים זמניים והיסטוריית ייצוא"
       },
       "help": {
-        "title": "עזרה ומידע על האפליקציה",
+        "title": "עזרה ומידע",
         "summary": "סיור, פרטיות, תמיכה וגרסה"
       },
       "advanced": {
-        "title": "מתקדם",
+        "title": "הגדרות מפתח",
         "summary": "אפשרויות מפתח ואבחון"
       }
     }
@@ -361,13 +373,13 @@
   "outputOptions": {
     "duplicateModes": {
       "keep-both": {
-        "body": "לא מוחק ולא מחליף קבצים קיימים."
+        "body": "נשמר עותק נוסף של הקובץ שנבחר."
       },
       "skip-existing": {
-        "body": "אם קובץ כבר קיים, לא יישמר עותק חדש."
+        "body": "אם ChatStamp מזהה עותק קיים, נעשה בו שימוש חוזר."
       },
       "replace-existing": {
-        "body": "קובץ קיים באותו שם יוחלף."
+        "body": "אפשר להחליף עותק שנשמר וזוהה על ידי ChatStamp. שאר הקבצים נשמרים."
       }
     }
   },
@@ -405,6 +417,7 @@
     "openFirstSavedItem": "פתיחת הפריט הראשון שנשמר",
     "openFolder": "פתיחת תיקיית היעד",
     "openFolderFallbackTitle": "הפתיחה הישירה תלויה בהגדרות המכשיר",
+    "folderManagerUnavailable": "מנהל הקבצים לא הצליח לפתוח את התיקייה הזו.",
     "openFolderFallback": "אנדרואיד לא הצליח לפתוח את התיקייה ישירות. אפשר לנווט אליה באפליקציית הקבצים.",
     "shareOutputFiles": "שתף קבצים",
     "shareSheetTitle": "מה לשתף?",
@@ -478,7 +491,7 @@
     "deleteRecordTitle": "למחוק את רשומת ההיסטוריה?",
     "deleteRecordBody": "פעולה זו תמחק את הרשומה מהיסטוריית האפליקציה בלבד. הקבצים עצמם יישארו שמורים במכשיר.",
     "deleteFilesTitle": "למחוק את הרשומה והקבצים גם יחד?",
-    "deleteFilesBody": "האם למחוק את {{count}} הקבצים שנותרו מהשמירה הזאת? הרשומה תוסר אחרי שכולם יימחקו.",
+    "deleteFilesBody": "למחוק {{count}} קבצים שנוצרו בייצוא הזה? רשומת הייצוא תישאר.",
     "recordDeleted": "רשומת ההיסטוריה נמחקה בהצלחה.",
     "deletionPartial": "נמחקו {{deleted}} קבצים. המחיקה נכשלה עבור {{failed}}. הרשומה נשמרה לניסיון נוסף.",
     "outputDeleted": "הקובץ נמחק.",
@@ -587,5 +600,32 @@
         "body": "אחרי השיתוף, ChatStamp נפתחת ומתחילה לקרוא את הייצוא. ממתינים למסך בחירת הקבצים ובוחרים מה לשמור. אין צורך לשמור קובץ ידנית."
       }
     }
+  },
+  "library": {
+    "title": "שיחות",
+    "import": "ייבוא שיחה מוואטסאפ",
+    "search": "חיפוש שיחה",
+    "lastExport": "ההודעה האחרונה שיוצאה · {{date}}",
+    "emptyTitle": "השיחות שלך יופיעו כאן",
+    "emptyBody": "אפשר לייבא שיחה מוואטסאפ ולשמור עותק במכשיר.",
+    "showingAll": "כל הקבצים",
+    "showingNew": "קבצים חדשים",
+    "newOnly": "חדשים בלבד",
+    "showAll": "הצגת הכול",
+    "identity": "מי המשתתף שלך בשיחה?",
+    "identityError": "לא הצלחנו לשמור את הבחירה.",
+    "view": "פתיחת שיחה",
+    "unavailable": "התמליל המקורי אינו זמין. אפשר לייבא את השיחה מחדש.",
+    "removeConversation": "הסרת שיחה מהארכיון",
+    "removeConversationBody": "להסיר את התמליל המקומי ואת הקישורים לקבצים? הקבצים ורשומות הייצוא יישארו במכשיר.",
+    "remove": "הסרה",
+    "removeRecord": "הסרת רשומת ייצוא",
+    "mediaUnavailable": "{{filename}} · לא זמין",
+    "openMedia": "פתיחת {{filename}}",
+    "outputUnavailable": "הקובץ הזה אינו זמין.",
+    "shareSelected": "שיתוף {{count}} קבצים",
+    "shareSelected_one": "שיתוף קובץ אחד",
+    "shareSelected_two": "שיתוף שני קבצים",
+    "shareSelected_other": "שיתוף {{count}} קבצים"
   }
 }

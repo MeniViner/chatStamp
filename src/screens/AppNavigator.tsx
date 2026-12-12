@@ -10,6 +10,8 @@ import { DoneScreen } from './DoneScreen';
 import { ErrorScreen } from './ErrorScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { HistoryScreen } from './HistoryScreen';
+import { ConversationScreen } from './ConversationScreen';
+import { useConversationStore } from '../store/conversationStore';
 import { usePipelineStore } from '../store/pipelineStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { textStyles } from '../components/AppUi';
@@ -22,6 +24,16 @@ export function AppNavigator() {
   const returnStage = usePipelineStore((state) => state.overlayReturnStage);
   const overlay = stage === 'settings' || stage === 'history';
   const base = overlay ? returnStage ?? 'welcome' : stage;
+  const [conversationId, setConversationId] = React.useState<string>();
+  const [historyScope, setHistoryScope] = React.useState<string>();
+  const closeConversation = React.useCallback(() => setConversationId(undefined), []);
+  useEffect(() => {
+    void useConversationStore.getState().load().catch(() => useConversationStore.setState({ loaded: true }));
+  }, []);
+  useEffect(() => {
+    if (stage !== 'history') setHistoryScope(undefined);
+    if (stage === 'analyzing' || stage === 'saving') setConversationId(undefined);
+  }, [stage]);
   const [guideOpen, setGuideOpen] = React.useState(false);
   const closeGuide = React.useCallback(() => setGuideOpen(false), []);
   const openGuide = React.useCallback(() => {
@@ -35,10 +47,15 @@ export function AppNavigator() {
     : base === 'analyzing' || base === 'saving' ? <ProcessingScreen />
     : base === 'results' ? <DoneScreen />
     : base === 'error' ? <ErrorScreen /> : guideOpen && stage === 'welcome'
-      ? <WhatsAppExportGuide onClose={closeGuide} /> : <ImportScreen onOpenWhatsAppGuide={openGuide} />;
+      ? <WhatsAppExportGuide onClose={closeGuide} /> : <ImportScreen onOpenWhatsAppGuide={openGuide} onConversation={setConversationId} />;
   return <>
-    <View style={{ flex: 1, display: overlay ? 'none' : 'flex' }}>{screen}</View>
-    {stage === 'settings' ? <SettingsScreen /> : stage === 'history' ? <HistoryScreen /> : null}
+    <View style={{ flex: 1, display: overlay || conversationId ? 'none' : 'flex' }}>{screen}</View>
+    {conversationId ? <ConversationScreen key={conversationId} id={conversationId} onClose={closeConversation} onExports={() => {
+      setHistoryScope(conversationId);
+      closeConversation();
+      usePipelineStore.getState().openOverlayStage('history');
+    }} /> : stage === 'settings' ? <SettingsScreen /> : stage === 'history'
+      ? <HistoryScreen conversationId={historyScope} onConversation={setConversationId} /> : null}
     {stage !== 'saving' && (invalidShare ? <Portal><Dialog visible onDismiss={() => { void dismissSharedZip(); }}>
       <Dialog.Title style={textStyles.start}>{t('session.shareUnavailableTitle')}</Dialog.Title>
       <Dialog.Content><Text accessibilityRole="alert" style={textStyles.start}>

@@ -50,8 +50,8 @@ internal class SaveRecords(
       if (timestampFolder) name else availableFolderName(name)
     }
     folder = if (data?.has("folder") == true) data.getString("folder") else if (timestampFolder) {
-      val now = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH-mm", Locale.ROOT))
-      "${labels.export} $now-${key.take(8)}"
+      val now = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH-mm-ss", Locale.ROOT))
+      "${labels.export} $now-${key.take(12)}"
     } else ""
 
     if (data?.has("entryStorageVersion") == true) {

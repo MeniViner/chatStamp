@@ -159,6 +159,7 @@ function activityMethod(contents, signature) {
 
 function applyShareIntentCapture(contents) {
   const hook = 'com.chatstamp.nativebridge.SharedExportReceiver.capture(this, intent)';
+  const directionHook = 'com.chatstamp.nativebridge.NativeLanguagePolicy.apply(this)';
   const createSignature = /\boverride\s+fun\s+onCreate\s*\(\s*savedInstanceState\s*:\s*(?:android\.os\.)?Bundle\?\s*\)\s*\{/g;
   const created = activityMethod(contents, createSignature);
   const supers = [...created.body.matchAll(/\bsuper\.onCreate\s*\(\s*(?:null|savedInstanceState)\s*\)/g)];
@@ -175,6 +176,7 @@ function applyShareIntentCapture(contents) {
   }
   const reviewedPrefix = beforeSuper
     .replace(/\bcom\.chatstamp\.nativebridge\.SharedExportReceiver\.capture\s*\(\s*this\s*,\s*intent\s*\)/g, '')
+    .replace(/\bcom\.chatstamp\.nativebridge\.NativeLanguagePolicy\.apply\s*\(\s*this\s*\)/g, '')
     .replace(/[\s;]/g, '');
   if (reviewedPrefix !== '' && reviewedPrefix !== 'setTheme(R.style.AppTheme)') {
     throw new Error('chatStamp requires the reviewed unconditional Activity startup prefix.');
@@ -192,6 +194,17 @@ function applyShareIntentCapture(contents) {
     const indent = contents.slice(line, superPosition);
     if (indent.trim()) throw new Error('chatStamp requires an unconditional Activity startup anchor.');
     contents = `${contents.slice(0, line)}${indent}${hook}\n${contents.slice(line)}`;
+  }
+  const platformActivity = activityMethod(contents, createSignature);
+  const capture = platformActivity.body.indexOf(hook);
+  const startOfCapture = platformActivity.open + 1 + capture;
+  const language = platformActivity.body.indexOf(directionHook);
+  if (language < 0) {
+    const line = contents.lastIndexOf('\n', startOfCapture) + 1;
+    const indent = contents.slice(line, startOfCapture);
+    contents = `${contents.slice(0, line)}${indent}${directionHook}\n${contents.slice(line)}`;
+  } else if (language >= capture) {
+    throw new Error('chatStamp must apply Activity language direction before React startup.');
   }
   const updated = activityMethod(contents, createSignature);
   const newSignatures = [...updated.code.matchAll(/\boverride\s+fun\s+onNewIntent\b/g)];
@@ -229,6 +242,7 @@ const withChatStampAndroidRelease = (config) => {
     application.$['android:fullBackupContent'] = 'false';
     application.$['android:dataExtractionRules'] = '@xml/chatstamp_data_extraction_rules';
     application.$['android:supportsRtl'] = 'true';
+    application.$['android:localeConfig'] = '@xml/chatstamp_locales';
     return config;
   });
   config = withMainApplication(config, (config) => {

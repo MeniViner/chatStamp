@@ -1,24 +1,34 @@
-import { Linking, Platform } from 'react-native';
-import * as Application from 'expo-application';
-import * as IntentLauncher from 'expo-intent-launcher';
+import { Platform } from 'react-native';
+import type { AppLanguagePreference } from '../types/media';
 import { logger } from '../lib/logger';
+import { getChatStampNativeModule } from './chatStampNativeModule';
 
-export type OpenAppLanguageSettingsResult = 'opened' | 'opened-system-settings' | 'unsupported';
+export type PlatformAppLanguage = { preference: AppLanguagePreference; language: 'en' | 'he' };
 
-export async function openAppLanguageSettings(): Promise<OpenAppLanguageSettingsResult> {
-  if (Platform.OS !== 'android') {
-    return 'unsupported';
-  }
+export function supportsSystemAppLanguage(): boolean {
+  return Platform.OS === 'android' && Number(Platform.Version) >= 33;
+}
 
-  const packageName = Application.applicationId ?? 'com.menis10tec.chatstamp';
+export async function openAppLanguageSettings(): Promise<'opened' | 'unsupported'> {
+  if (!supportsSystemAppLanguage()) return 'unsupported';
   try {
-    await IntentLauncher.startActivityAsync('android.settings.APP_LOCALE_SETTINGS', {
-      data: `package:${packageName}`
-    });
-    return 'opened';
+    if (await getChatStampNativeModule().openAppLocaleSettingsAsync()) return 'opened';
   } catch (error) {
     logger.warn('openAppLanguageSettingsFailed', error);
-    await Linking.openSettings();
-    return 'opened-system-settings';
   }
+  return 'unsupported';
+}
+
+export async function getPlatformAppLanguage(): Promise<PlatformAppLanguage | null> {
+  if (!supportsSystemAppLanguage()) return null;
+  try {
+    return await getChatStampNativeModule().getAppLocaleStateAsync();
+  } catch (error) {
+    logger.warn('getPlatformAppLanguageFailed', error);
+    return null;
+  }
+}
+
+export async function setPlatformAppLanguage(preference: AppLanguagePreference): Promise<void> {
+  if (supportsSystemAppLanguage()) await getChatStampNativeModule().setAppLocalePreferenceAsync(preference);
 }

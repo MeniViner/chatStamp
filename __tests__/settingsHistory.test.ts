@@ -26,6 +26,20 @@ function file(id: string, mediaType: ExtractedMediaFile['mediaType']): Extracted
 }
 
 describe('settings and history helpers', () => {
+  it('creates timestamped export subfolders for a fresh install', () => {
+    expect(defaultSettings.outputOrganization.createExportTimestampFolder).toBe(true);
+    expect(mergeSettings(null).outputOrganization.createExportTimestampFolder).toBe(true);
+  });
+
+  it.each([false, true])('preserves a persisted timestamp-folder choice of %s during upgrade', (createExportTimestampFolder) => {
+    const persisted = {
+      mode: 'by-sender-and-type' as const,
+      duplicateHandling: 'replace-existing' as const,
+      createExportTimestampFolder
+    };
+    expect(mergeSettings({ outputOrganization: persisted }).outputOrganization).toEqual(persisted);
+  });
+
   it('merges persisted settings with current defaults', () => {
     const merged = mergeSettings({ appearance: 'dark', outputOrganization: { mode: 'by-type' } as never });
     expect(merged.appearance).toBe('dark');
@@ -33,7 +47,7 @@ describe('settings and history helpers', () => {
     expect(merged.onboardingCompleted).toBe(false);
     expect(merged.baseFolder).toBe(defaultSettings.baseFolder);
     expect(merged.outputOrganization.mode).toBe('by-type');
-    expect(merged.outputOrganization.createExportTimestampFolder).toBe(false);
+    expect(merged.outputOrganization.createExportTimestampFolder).toBe(true);
     expect(merged.outputOrganization.duplicateHandling).toBe('skip-existing');
     expect(merged.alwaysUseMessageDate).toBe(true);
     expect(mergeSettings({ alwaysUseMessageDate: true }).alwaysUseMessageDate).toBe(true);

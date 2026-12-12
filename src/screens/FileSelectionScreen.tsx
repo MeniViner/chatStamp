@@ -7,7 +7,7 @@ import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { formatSourceDate } from '../lib/dateEvidence';
 import { addDaysToDayKey, dayKeyAt, formatDayKey, isValidDayKey, todayDayKey } from '../lib/dateKeys';
-import { selectionFilterFor, lastExportDayFromHistory, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
+import { selectionFilterFor, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
 import { logger } from '../lib/logger';
 import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
@@ -22,7 +22,6 @@ import { authorizeExportDestination, captureSaveIntent, discardImport, startSavi
 import { PrimaryButton } from '../components/AppUi';
 import { ExportLayoutSheet } from '../components/ExportLayoutSheet';
 import { useSettingsStore } from '../store/settingsStore';
-import { useHistoryStore } from '../store/historyStore';
 import type { ExportLayout } from '../types/media';
 import { WizardScreen } from './WizardScreen';
 
@@ -43,12 +42,14 @@ export function FileSelectionScreen() {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const zipName = usePipelineStore((state) => state.zipName), importSummary = usePipelineStore((state) => state.importSummary);
   const toggle = usePipelineStore((state) => state.toggleFile), setSelection = usePipelineStore((state) => state.setSelectedFiles);
-  const historyItems = useHistoryStore((state) => state.items);
+  const conversation = usePipelineStore((state) => state.conversation);
+  const [showAll, setShowAll] = React.useState(false);
+  const savedIds = React.useMemo(() => new Set(conversation?.previouslySavedIds), [conversation]);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const chatName = outputChatName(zipName);
-  const rememberedFilter = selectionFilterFor(settings.selectionFilters, chatName);
-  const historyLastExportDay = lastExportDayFromHistory(historyItems, chatName, timeZone);
-  const initialFrom = rememberedFilter ? rememberedFilter.from : historyLastExportDay ?? '';
+  const filterKey = conversation?.conversationId ?? chatName;
+  const rememberedFilter = selectionFilterFor(settings.selectionFilters, filterKey);
+  const initialFrom = rememberedFilter?.from ?? '';
   const [query, setQuery] = React.useState(''), [tab, setTab] = React.useState<Tab>('all');
   const [search, setSearch] = React.useState(false), [filters, setFilters] = React.useState(false), [discard, setDiscard] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
@@ -56,7 +57,7 @@ export function FileSelectionScreen() {
   const [layout, setLayout] = React.useState<ExportLayout>();
   const [folderFailed, setFolderFailed] = React.useState(false);
   const configuredLayout = settings.outputOrganization.mode;
-  const alternateLayout = configuredLayout === 'by-sender' || configuredLayout === 'by-sender-and-type' ? configuredLayout : undefined;
+  const alternateLayout = configuredLayout === 'all-in-one' ? undefined : configuredLayout;
   const needsFolder = settings.saveDestinationMode === 'custom-folder' && !settings.customFolder;
   const [senders, setSenders] = React.useState<ReadonlySet<string> | null>(null);
   const [range, setRange] = React.useState(() => ({ from: initialFrom, to: '' }));
@@ -78,7 +79,6 @@ export function FileSelectionScreen() {
   const today = todayDayKey(new Date(), timeZone);
   const sevenDaysAgo = today ? addDaysToDayKey(today, -6) : null;
   const thirtyDaysAgo = today ? addDaysToDayKey(today, -29) : null;
-  const lastExportDay = rememberedFilter?.lastExportDay ?? historyLastExportDay;
   const allItems = React.useMemo<readonly MediaCellItem[]>(() => mediaFiles.filter((file) => isSaveableMediaType(file.mediaType)).map((file) => {
     const rawSender = getMediaSender(file), millis = getMediaSaveTime(file), date = getMediaDateIso(file);
     return { id: file.id, filename: file.filename, uri: file.uri, mediaType: file.mediaType, sourceKind: file.sourceKind, sizeBytes: file.sizeBytes, dateMillis: millis,
@@ -102,7 +102,7 @@ export function FileSelectionScreen() {
   }
   function persistFilter(nextFrom: string, nextNewest: boolean) {
     if (!updateSettings) return;
-    const next = withAppliedSelectionFilter(settings.selectionFilters ?? {}, chatName, nextFrom, nextNewest, new Date().toISOString());
+    const next = withAppliedSelectionFilter(settings.selectionFilters ?? {}, filterKey, nextFrom, nextNewest, new Date().toISOString());
     void Promise.resolve(updateSettings({ selectionFilters: next }))
       .catch((error: unknown) => logger.warn('selectionFilterSaveFailed', error));
   }
@@ -124,7 +124,7 @@ export function FileSelectionScreen() {
   }
   const baseItems = React.useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return allItems.filter((item) => (!senders || senders.has(item.sender))
+    return allItems.filter((item) => (showAll || !savedIds.has(item.id)) && (!senders || senders.has(item.sender))
       && (!normalized || `${item.filename} ${item.sender}`.toLocaleLowerCase().includes(normalized))
       && (!from || (item.dayKey !== null && item.dayKey >= from))
       && (!to || (item.dayKey !== null && item.dayKey <= to)))
@@ -135,7 +135,7 @@ export function FileSelectionScreen() {
         if (b.dateMillis === undefined) return -1;
         return (newest ? -1 : 1) * (a.dateMillis - b.dateMillis);
       });
-  }, [allItems, from, newest, query, senders, to]);
+  }, [allItems, from, newest, query, savedIds, senders, showAll, to]);
   const visibleItems = React.useMemo(() => baseItems.filter((item) => inTab(item, tab)), [baseItems, tab]);
   const visibleIds = React.useMemo(() => visibleItems.map((item) => item.id), [visibleItems]);
   const { thumbnails, onViewableIds, onThumbnailError } = useMediaThumbnails(visibleItems);
@@ -163,7 +163,7 @@ export function FileSelectionScreen() {
   function showExportLayout() {
     if (totals.selected === 0 || saveReserved.current) return;
     Keyboard.dismiss();
-    setLayout(configuredLayout === 'by-type' ? 'by-file-type' : alternateLayout ? undefined : 'all-in-one');
+    setLayout(alternateLayout ? undefined : 'all-in-one');
     setFolderFailed(false);
     setLayoutOpen(true);
   }
@@ -205,6 +205,10 @@ export function FileSelectionScreen() {
   return <WizardScreen stage="selectFiles" titleMode="compact" title={zipName ? outputChatName(zipName) : t('outputFolders.importedChat')} onBack={() => { cancelPendingSave(); setDiscard(true); }}
     actions={<><IconButton icon="magnify" accessibilityLabel={t('picker.search')} onPress={() => setSearch((value) => !value)} /><IconButton icon="filter-variant" accessibilityLabel={t('picker.filters')} onPress={openFilters} /><IconButton icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => { cancelPendingSave(); Keyboard.dismiss(); openOverlay('settings'); }} /></>}
     footer={<SelectionFooter {...totals} saving={startingSave} state={allState} onToggleAll={toggleAll} onSave={showExportLayout} />}>
+    {savedIds.size ? <View style={styles.activeFilter}>
+      <Text variant="bodySmall" style={styles.activeFilterText}>{t(showAll ? 'library.showingAll' : 'library.showingNew')}</Text>
+      <Button compact onPress={() => setShowAll((value) => !value)}>{t(showAll ? 'library.newOnly' : 'library.showAll')}</Button>
+    </View> : null}
     {search ? <Searchbar value={query} onChangeText={setQuery} placeholder={t('picker.search')} accessibilityLabel={t('picker.search')} autoFocus
       style={[styles.search, { backgroundColor: theme.colors.surfaceContainerHigh ?? theme.colors.surfaceVariant }]} /> : null}
     <ScrollView horizontal style={styles.tabs} contentContainerStyle={styles.tabContent} showsHorizontalScrollIndicator={false}>
@@ -221,7 +225,7 @@ export function FileSelectionScreen() {
     {range.from || range.to ? <View style={styles.activeFilter}>
       <Text variant="bodySmall" style={[styles.activeFilterText, { color: theme.colors.onSurfaceVariant }]}>{activeDateLabel}</Text>
       <Button compact onPress={clearDates} accessibilityLabel={t('picker.clearDates')}>{t('picker.clearDates')}</Button>
-    </View> : <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.rangeHint')}</Text>}
+    </View> : null}
     {importSummary ? <Button compact onPress={() => setSummaryOpen(true)} accessibilityHint={t('picker.importSummary')}>
       {t('picker.matchCoverage', { matched: importSummary.matchedMedia, total: importSummary.matchedMedia + importSummary.unmatchedMedia })}
     </Button> : null}
@@ -242,14 +246,10 @@ export function FileSelectionScreen() {
         {today ? <Chip selected={isQuickRange(today)} onPress={() => setDraftRange({ from: today, to: '' })}>{t('picker.rangeToday')}</Chip> : null}
         {sevenDaysAgo ? <Chip selected={isQuickRange(sevenDaysAgo)} onPress={() => setDraftRange({ from: sevenDaysAgo, to: '' })}>{t('picker.last7Days')}</Chip> : null}
         {thirtyDaysAgo ? <Chip selected={isQuickRange(thirtyDaysAgo)} onPress={() => setDraftRange({ from: thirtyDaysAgo, to: '' })}>{t('picker.last30Days')}</Chip> : null}
-        {lastExportDay ? <Chip selected={isQuickRange(lastExportDay)} onPress={() => setDraftRange({ from: lastExportDay, to: '' })}>
-          {t('picker.sinceLastExport', { date: formatDayKey(lastExportDay, language) })}
-        </Chip> : null}
       </View>
       <TextInput label={t('picker.from')} value={draftRange.from} onChangeText={(value) => setDraftRange(previous => ({ ...previous, from: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.from')} error={!datesValid} />
       <TextInput label={t('picker.to')} value={draftRange.to} onChangeText={(value) => setDraftRange(previous => ({ ...previous, to: value }))} placeholder="YYYY-MM-DD" accessibilityLabel={t('picker.to')} error={!datesValid} />
       {!datesValid ? <Text accessibilityRole="alert">{t('picker.invalidDate')}</Text> : null}
-      {lastExportDay ? <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{t('picker.filterMemoryHint')}</Text> : null}
       <Text variant="titleMedium">{t('picker.sort')}</Text>
       <View style={styles.senderChips}><Chip selected={newest} onPress={() => setNewest(true)}>{t('picker.newest')}</Chip><Chip selected={!newest} onPress={() => setNewest(false)}>{t('picker.oldest')}</Chip></View>
       <Button onPress={resetFilters}>{t('picker.reset')}</Button>
@@ -257,7 +257,7 @@ export function FileSelectionScreen() {
     {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
       settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : DEFAULT_OUTPUT_ROOT}/${
       displayOutputChatName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
-      count={totals.selected} layout={layout} alternateLayout={alternateLayout}
+      timestamped={settings.outputOrganization.createExportTimestampFolder} count={totals.selected} layout={layout} alternateLayout={alternateLayout}
       categories={new Set(visibleItems.filter((item) => selectedIds.has(item.id)).map((item) => exportFolderKind(item.mediaType)))}
       needsFolder={needsFolder} busy={startingSave} failed={folderFailed}
       onSelect={setLayout} onDismiss={dismissLayout} onSave={save} /> : null}

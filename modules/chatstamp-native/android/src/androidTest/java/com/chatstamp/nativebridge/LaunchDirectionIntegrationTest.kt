@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.os.LocaleList
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.modules.i18nmanager.I18nUtil
@@ -14,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -157,6 +159,7 @@ class LaunchDirectionIntegrationTest {
   }
 
   @Test fun publicStartupEntryUsesTheActualNativeLocaleListBeforeJavascript() {
+    assumeTrue(Build.VERSION.SDK_INT < 33)
     val previousLocales = LocaleList.getDefault()
     val previousDefault = Locale.getDefault()
     try {
@@ -170,6 +173,37 @@ class LaunchDirectionIntegrationTest {
     } finally {
       LocaleList.setDefault(previousLocales)
       Locale.setDefault(previousDefault)
+    }
+  }
+
+  @Test fun supportedAndroidMigratesExistingPreferenceAndHonorsSystemResetOnFutureStarts() {
+    assumeTrue(Build.VERSION.SDK_INT >= 33)
+    val manager = context.getSystemService(android.app.LocaleManager::class.java)
+    val previous = manager.applicationLocales
+    try {
+      val localeConfig = android.app.LocaleConfig(context)
+      assertEquals(android.app.LocaleConfig.STATUS_SUCCESS, localeConfig.status)
+      assertEquals(setOf("en", "he"), localeConfig.supportedLocales?.toLanguageTags()?.split(',')?.toSet())
+      manager.applicationLocales = LocaleList.getEmptyLocaleList()
+      val legacy = write("""{"languagePreference":"he"}""")
+      assertTrue(NativeLanguagePolicy.apply(context))
+      assertEquals(AppLocaleState("he", "he"), NativeLanguagePolicy.readPlatformState(context))
+      assertNativeDirection(true)
+      assertArrayEquals(legacy, settings.readBytes())
+
+      manager.applicationLocales = LocaleList.forLanguageTags("en")
+      assertTrue(NativeLanguagePolicy.apply(context))
+      assertEquals(AppLocaleState("en", "en"), NativeLanguagePolicy.readPlatformState(context))
+      assertNativeDirection(false)
+
+      manager.applicationLocales = LocaleList.getEmptyLocaleList()
+      assertTrue(NativeLanguagePolicy.apply(context))
+      val reset = requireNotNull(NativeLanguagePolicy.readPlatformState(context))
+      assertEquals("system", reset.preference)
+      assertNativeDirection(reset.language == "he")
+      assertArrayEquals(legacy, settings.readBytes())
+    } finally {
+      manager.applicationLocales = previous
     }
   }
 }

@@ -3,13 +3,12 @@ import { BackHandler, FlatList, StyleSheet, View } from 'react-native';
 import { Chip, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { FolderFallbackSheet } from '../components/FolderFallbackSheet';
 import { ShareOutputSheet } from '../components/ShareOutputSheet';
 import { ExpandableTechnicalDetails, FilePathText, InfoBanner, ListGroup, ListItem, MediaThumbnail, NavigationItem, PrimaryButton, SectionHeader, StatusBadge, surfaceRoles, textStyles } from '../components/AppUi';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { chooseZip, discardImport, retryCompletedCleanup, retrySaving } from '../services/operationCoordinator';
-import { openFolderBestEffort, openGalleryBestEffort, openSavedFileBestEffort, shouldShowOpenGallery } from '../native/androidIntents';
+import { openExportFolderBestEffort, openFolderBestEffort, openGalleryBestEffort, openSavedFileBestEffort, shouldShowOpenGallery } from '../native/androidIntents';
 import { useAppTheme } from '../theme/useAppTheme';
 import { FooterActions, WizardScreen } from './WizardScreen';
 import type { SaveFileResult } from '../types/media';
@@ -26,13 +25,12 @@ export function DoneScreen() {
   const theme = useAppTheme();
   const completion = usePipelineStore((state) => state.completion);
   const developerMode = useSettingsStore((state) => state.settings.developerMode);
-  const customFolder = useSettingsStore((state) => state.settings.customFolder);
   const mediaFiles = usePipelineStore((state) => state.mediaFiles);
   const selectedSenders = usePipelineStore((state) => state.selectedSenders);
   const selectedMediaTypes = usePipelineStore((state) => state.selectedMediaTypes);
   const selectedFileIds = usePipelineStore((state) => state.selectedFileIds);
   const [issuesOnly, setIssuesOnly] = React.useState(false), [restartOpen, setRestartOpen] = React.useState(false);
-  const [shareOpen, setShareOpen] = React.useState(false), [fallbackFolder, setFallbackFolder] = React.useState<string>();
+  const [shareOpen, setShareOpen] = React.useState(false);
   const [message, setMessage] = React.useState<string>();
   const retryReserved = React.useRef(false);
   const results = React.useMemo(() => completion?.results ?? [], [completion?.results]);
@@ -47,8 +45,7 @@ export function DoneScreen() {
   const hasRemaining = Boolean((facts.cancelledCount || facts.failedCount) && completion && !completion.cacheCleared);
   const folder = completion?.outputDirectory ?? firstSaved?.outputPath?.replace(/[\\/][^\\/]+$/, '') ?? '';
   const folderTarget = completion?.folderTreeUri
-    ? { treeUri: completion.folderTreeUri, persistedPermission: true }
-    : completion?.saveMethod === 'saf-custom-folder' ? customFolder : null;
+    ? { treeUri: completion.folderTreeUri, persistedPermission: true } : null;
   const folderShortcuts = React.useMemo(() => {
     const folders = new Map<string, keyof typeof exportFolderIcons>();
     for (const row of results) {
@@ -58,8 +55,6 @@ export function DoneScreen() {
     }
     return [...folders];
   }, [folder, results]);
-  const fallbackFirstFile = fallbackFolder === folder ? firstSaved :
-    results.find((row) => row.ok && fallbackFolder && row.outputDirectory === fallbackFolder);
   const back = React.useCallback(() => {
     if (issuesOnly) setIssuesOnly(false); else setRestartOpen(true);
     return true;
@@ -75,7 +70,10 @@ export function DoneScreen() {
     if (await openSavedFileBestEffort(item) === 'manual-fallback') setMessage(t('results.openSavedFileFallback'));
   }
   async function openFolder(path = folder) {
-    if (await openFolderBestEffort(path, folderTarget, path) === 'manual-fallback') setFallbackFolder(path);
+    const outcome = path === folder
+      ? await openExportFolderBestEffort({ outputDirectory: path, folderTreeUri: completion?.folderTreeUri, savedFiles: results })
+      : await openFolderBestEffort(path, folderTarget, results.find((row) => row.ok && row.outputDirectory === path)?.outputDirectoryUri ?? path);
+    if (outcome === 'manual-fallback') setMessage(t('results.folderManagerUnavailable'));
   }
   async function retry() {
     if (retryReserved.current) return;
@@ -120,10 +118,6 @@ export function DoneScreen() {
     <ConfirmDialog visible={restartOpen} title={t('results.startOverTitle')} body={t('results.startOverBody')}
       confirmLabel={t('results.startOver')} cancelLabel={t('common.cancel')}
       onDismiss={() => setRestartOpen(false)} onConfirm={() => { void discardImport().catch(() => setMessage(t('results.cleanupFailed'))); }} />
-    <FolderFallbackSheet visible={Boolean(fallbackFolder)} title={t('results.openFolder')} subtitle={t('results.openFolderFallbackTitle')}
-      helperText={t('results.openFolderFallback')} outputFolder={fallbackFolder ?? folder} canOpenFirstSavedItem={Boolean(fallbackFirstFile)}
-      onDismiss={() => setFallbackFolder(undefined)} onOpenFirstSavedItem={() => { void openFirstSaved(fallbackFirstFile); }}
-      onRetryOpenFolder={async () => { setFallbackFolder(undefined); await openFolder(fallbackFolder); }} onCopied={setMessage} />
     <ShareOutputSheet visible={shareOpen} results={results} onDismiss={() => setShareOpen(false)} onError={setMessage} />
     <Snackbar visible={Boolean(message)} onDismiss={() => setMessage(undefined)}>{message}</Snackbar>
   </WizardScreen>;

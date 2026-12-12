@@ -66,7 +66,7 @@ export function localizedOutputFolderLabels(translate: (key: OutputFolderTransla
 
 export const defaultOutputOrganization: OutputOrganizationSettings = {
   mode: 'all-in-one',
-  createExportTimestampFolder: false,
+  createExportTimestampFolder: true,
   duplicateHandling: 'skip-existing'
 };
 

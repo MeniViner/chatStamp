@@ -22,7 +22,6 @@ vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 vi.mock('react-native-paper', () => ({ List: { Item: 'List.Item' }, TextInput: 'TextInput', Button: 'Button', Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: 'Menu', ProgressBar: 'ProgressBar', ActivityIndicator: 'ActivityIndicator' }));
 vi.mock('../src/components/BottomSheet', () => ({ BottomSheet: 'BottomSheet', PremiumBottomSheet: 'PremiumBottomSheet' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('expo-image', () => ({ Image: 'Image' }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidateThumbnail: vi.fn() }));

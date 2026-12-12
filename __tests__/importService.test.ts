@@ -162,6 +162,39 @@ describe('streamed WhatsApp import orchestration', () => {
       excludedAttachmentReferences: 1, ambiguousAttachmentReferences: 0, omittedMediaMessages: 1, filenameDates: 1 });
   });
 
+  it('binds native content digests to their original transcript occurrences with identical times', async () => {
+    const text = [
+      '15/01/2025, 10:30 - Dana: first.jpg (file attached)',
+      'שורת כיתוב בעברית',
+      '15/01/2025, 10:30 - Dana added Avi',
+      '15/01/2025, 10:30 - Dana: absent.jpg (file attached)',
+      '15/01/2025, 10:30 - Avi: second.jpg (file attached)'
+    ].join('\n');
+    const first = '1'.repeat(64);
+    const second = '2'.repeat(64);
+    const transcript = '3'.repeat(64);
+    const unmatched = '4'.repeat(64);
+    vi.mocked(FileSystem.readAsStringAsync).mockResolvedValue(text);
+    vi.mocked(extractSupportedZipEntries).mockResolvedValue(extraction({
+      extractedCount: 4,
+      transcriptCandidates: [candidate({ sample: text, contentDigest: transcript })],
+      mediaFiles: [['second.jpg', second], ['unmatched.jpg', unmatched], ['first.jpg', first]].map(([filename, contentDigest]) => ({
+        filename, contentDigest, sourcePath: `photos/${filename}`, uri: `${workingDirectory}extracted/${filename}`, sizeBytes: 10
+      }))
+    }));
+
+    const result = await runImport();
+    const id = (filename: string) => result.mediaFiles.find((file) => file.filename === filename)?.id;
+    const clock = Date.UTC(2025, 0, 15, 10, 30);
+    expect(result.conversationImport).toMatchObject({ name: 'chat', transcriptDigest: transcript, transcriptId: id('_chat.txt'),
+      extraFiles: [{ id: id('unmatched.jpg'), digest: unmatched }], messages: [
+        { clock, entry: { kind: 'message', sender: 'Dana', caption: 'שורת כיתוב בעברית' }, attachments: [{ id: id('first.jpg'), digest: first }] },
+        { clock, entry: { kind: 'system', body: 'Dana added Avi' }, attachments: undefined },
+        { clock, entry: { kind: 'message', sender: 'Dana', attachment: 'absent.jpg' }, attachments: undefined },
+        { clock, entry: { kind: 'message', sender: 'Avi' }, attachments: [{ id: id('second.jpg'), digest: second }] }
+      ] });
+  });
+
   it('rejects a raw non-WhatsApp TXT with a coded error and removes partial job output', async () => {
     vi.mocked(extractSupportedZipEntries).mockResolvedValue(extraction({
       transcriptCandidates: [candidate({ sample: 'Raw transcript with no timestamp' })]

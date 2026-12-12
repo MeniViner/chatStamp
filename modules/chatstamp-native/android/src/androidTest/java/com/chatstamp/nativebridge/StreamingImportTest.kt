@@ -37,10 +37,15 @@ class StreamingImportTest {
 
   @Suppress("UNCHECKED_CAST")
   @Test fun returnsEveryTextCandidateAndStreamFingerprintWithoutZipCopies() = runBlocking {
+    val photo = byteArrayOf(1, 2, 3, 4)
+    val sameSizePhoto = byteArrayOf(1, 2, 3, 5)
+    val notes = ByteArray(100_000) { 'a'.code.toByte() }
     ZipOutputStream(source.outputStream()).use { zip ->
       write(zip, "exports/_chat.txt", "2020-03-16, 15:15 - Dana: photo.jpg".toByteArray())
-      write(zip, "notes.txt", ByteArray(100_000) { 'a'.code.toByte() })
-      write(zip, "photo.jpg", byteArrayOf(1, 2, 3, 4))
+      write(zip, "notes.txt", notes)
+      write(zip, "photo.jpg", photo)
+      write(zip, "alternate/renamed.jpg", photo)
+      write(zip, "another/photo.jpg", sameSizePhoto)
       write(zip, "ignored.exe", ByteArray(4096))
       write(zip, "../escape.pdf", ByteArray(4096))
     }
@@ -48,19 +53,22 @@ class StreamingImportTest {
       Uri.fromFile(source).toString(), Uri.fromFile(File(job, "extracted")).toString(), operationId
     )
     val candidates = result["transcriptCandidates"] as List<Map<String, Any?>>
+    val files = result["mediaFiles"] as List<Map<String, Any?>>
     assertEquals(setOf("_chat.txt", "notes.txt"), candidates.map { it["filename"] }.toSet())
     assertEquals(64 * 1024, (candidates.single { it["filename"] == "notes.txt" }["sample"] as String).toByteArray().size)
     assertTrue(candidates.all { File(Uri.parse(it["uri"] as String).path!!).isFile })
-    val expectedHash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
-    assertEquals(expectedHash, result["archiveFingerprint"])
+    assertEquals(sha256(notes), candidates.single { it["filename"] == "notes.txt" }["contentDigest"])
+    assertEquals(mapOf("photo.jpg" to sha256(photo), "alternate/renamed.jpg" to sha256(photo),
+      "another/photo.jpg" to sha256(sameSizePhoto)), files.associate { it["sourcePath"] to it["contentDigest"] })
+    assertEquals(sha256(source.readBytes()), result["archiveFingerprint"])
     assertEquals(2, result["skippedCount"])
-    assertEquals(3, result["extractedCount"])
+    assertEquals(5, result["extractedCount"])
     assertFalse(job.walkTopDown().any { it.isFile && it.extension == "zip" })
     assertFalse(File(job.parentFile, "escape.pdf").exists())
     val snapshot = NativeOperations.snapshot(context)!!
     val progress = snapshot["progress"] as Map<String, Any?>
     assertEquals("completed", progress["phase"])
-    assertEquals(5, progress["filesDone"])
+    assertEquals(7, progress["filesDone"])
   }
 
   @Test fun malformedArchiveRemovesPartialExtraction() = runBlocking {
@@ -139,4 +147,7 @@ class StreamingImportTest {
     zip.write(bytes)
     zip.closeEntry()
   }
+
+  private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)
+    .joinToString("") { "%02x".format(it) }
 }

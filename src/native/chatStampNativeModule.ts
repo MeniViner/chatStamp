@@ -10,6 +10,7 @@ type NativeExtractedMediaFile = {
   sourcePath: string;
   modificationTime?: string | null;
   sizeBytes: number;
+  contentDigest?: string;
 };
 
 export type NativeTranscriptCandidate = {
@@ -19,6 +20,7 @@ export type NativeTranscriptCandidate = {
   sample: string;
   modificationTime?: string | null;
   sizeBytes: number;
+  contentDigest?: string;
 };
 
 export type NativeZipExtractionResult = {
@@ -136,10 +138,15 @@ type ChatStampNativeModule = {
   releaseImportAsync: (operationId: string, workingDirectory: string, sourceUri: string) => Promise<void>;
   releaseSourceAsync: (sourceUri: string) => Promise<void>;
   cleanupStaleJobsAsync: () => Promise<void>;
+  readSavedTranscriptAsync: (uri: string) => Promise<string | null>;
   readStoreFileAsync: (name: string) => Promise<string | null>;
   writeStoreFileAtomicAsync: (name: string, contents: string) => Promise<void>;
   listStoreFilesAsync: (prefix: string) => Promise<string[]>;
   deleteStoreFileAsync: (name: string) => Promise<void>;
+  getIanaTimeZonesAsync: () => Promise<string[]>;
+  getAppLocaleStateAsync: () => Promise<import('./appLanguage').PlatformAppLanguage | null>;
+  setAppLocalePreferenceAsync: (preference: string) => Promise<void>;
+  openAppLocaleSettingsAsync: () => Promise<boolean>;
   addListener(event: 'onImportProgress' | 'onSaveProgress', listener: (progress: OperationProgress) => void): { remove: () => void };
   addListener(event: 'onSharedZip', listener: () => void): { remove: () => void };
   saveMediaAsync: (items: NativeSaveMediaItem[], options: ScopedSaveOptions) => Promise<NativeSaveMediaResult>;
