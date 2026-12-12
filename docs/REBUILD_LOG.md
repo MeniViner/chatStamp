@@ -1714,3 +1714,14 @@ The owner repeated the export workflow and asked the picker to start at a chosen
 **Try another way:** the Python release-verifier suite had hard-coded code 19 and version 0.2.5 defaults, so the bump failed nine cases. Those fixtures now derive the expected code from `CURRENT_VERSION_CODE` and use the current name, so the suite follows the production identity instead of duplicating it. The QA minified APK was verified with an explicit `.qa` package expectation after the production default rejected it.
 
 Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint and **127 Python tests**; native results recorded 67 JVM and 78 connected API 36 tests. On the emulator, **Last 7 days** reduced 11 files to one 11 December 2026 file, the 1-file save completed cleanly, and reopening the sheet showed **Today** selected because the stored cutoff advanced to the newest saved media day; **Show all** then cleared it and a cold re-import still showed all 11 files. The Android Publisher API set Internal testing and Alpha to 0.2.6 (20) `completed`; a separate readback confirmed both. Physical handsets, real exports, Gallery order, Play review/availability and actual 16 KiB execution remain open.
+
+## 2026-12-12 — Contact files (VCF) dedicated filter tab
+
+The owner requested a dedicated filter for contact-card files (`.vcf`) shared in a chat, separate from the general **Documents** tab. A new **Contacts** tab now appears alongside **All**, **Photos**, **Videos**, **Voice**, and **Documents**, showing only VCF files. Selecting, clearing, and range gestures on that tab affect only contact files; hidden selections in other tabs are preserved. The tab is hidden when the current chat contains no contact files.
+
+Files: `src/lib/mediaClassifier.ts` (`isContactFile`), `src/screens/FileSelectionScreen.tsx` (tabs + `inTab`), `src/components/MediaSelectionList.tsx` (contact icon), `src/i18n/locales/en.json` and `he.json` (tab labels). New tests in `__tests__/ownerUx14Selection.test.ts` and `__tests__/mediaClassifier.test.ts`.
+
+Host checks passed: TypeScript, **1,385 Vitest tests in 125 files**, ESLint and **127 Python tests**.
+Clean Android prebuild; signed four-ABI production AAB (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`) as 0.2.7/code 21. `verify-release.py` PASS: identity, min30/target36, permissions, backup policy, 16 KiB native alignment, upload certificate `efe36695cfc6a3d9ea8471527103f29e3374322ab09890af41692412d76a66c8`. Android Publisher API uploaded to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`.
+
+**UNVERIFIED:** physical-handset installs, real WhatsApp exports, Gallery date/order, Play review/availability, 16 KiB device execution.

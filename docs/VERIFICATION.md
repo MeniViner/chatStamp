@@ -1660,3 +1660,14 @@ Native results on the API 36 emulator were 67 JVM and 78 connected tests, with z
 The Android Publisher API uploaded code 20 to Internal testing and Alpha. A fresh read-only edit readback, created and deleted only for verification, returned 0.2.6 (20) `completed` on both tracks.
 
 **UNVERIFIED:** the advance-after-save transition with a real chat export, physical-handset installs and touch interaction, real WhatsApp exports, Gallery date/order, Play review completion, tester-visible availability and actual 16 KiB execution. The AAB and bilingual notes are in `dist/play/release-0.2.6-20/`.
+
+## 2026-12-12 — Contact files filter 0.2.7 (21)
+
+A dedicated **Contacts** tab was added to the selection screen, separate from **Documents**, showing only `.vcf` files shared in the chat. The tab appears alongside All, Photos, Videos, Voice, and Documents, and is hidden when the current chat has no contact files. Selection, clearing, and range gestures on that tab affect only contact files; hidden selections in other tabs are preserved.
+
+Files: `src/lib/mediaClassifier.ts` (`isContactFile`), `src/screens/FileSelectionScreen.tsx` (tabs + `inTab` logic), `src/components/MediaSelectionList.tsx` (contact icon), `src/i18n/locales/en.json` and `he.json` (tab labels: "Contacts" / "אנשי קשר"). New tests in `__tests__/ownerUx14Selection.test.ts` and `__tests__/mediaClassifier.test.ts`.
+
+Host checks passed: TypeScript, **1,385 Vitest tests in 125 files**, ESLint and **127 Python tests**.
+Clean Android prebuild; signed four-ABI production AAB (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`) as 0.2.7/code 21. `verify-release.py` PASS: identity 0.2.7/code 21, min30/target36, permissions, backup policy, 16 KiB native alignment, upload certificate `efe36695cfc6a3d9ea8471527103f29e3374322ab09890af41692412d76a66c8`. Android Publisher API uploaded to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`.
+
+**UNVERIFIED:** physical-handset installs, real WhatsApp exports, Gallery date/order, Play review/availability, 16 KiB device execution.

@@ -11,6 +11,7 @@ import { selectionFilterFor, lastExportDayFromHistory, withAppliedSelectionFilte
 import { logger } from '../lib/logger';
 import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
+import { isContactFile } from '../lib/mediaClassifier';
 import { selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
 import { MediaSelectionList, SelectionFooter, type MediaCellItem } from '../components/MediaSelectionList';
 import { MediaViewer, useSharedMediaAudio, useViewerVideoController } from '../components/MediaViewer';
@@ -25,10 +26,12 @@ import { useHistoryStore } from '../store/historyStore';
 import type { ExportLayout } from '../types/media';
 import { WizardScreen } from './WizardScreen';
 
-type Tab = 'all' | 'photos' | 'videos' | 'voice' | 'documents';
-const tabs: readonly Tab[] = ['all', 'photos', 'videos', 'voice', 'documents'];
+type Tab = 'all' | 'photos' | 'videos' | 'voice' | 'documents' | 'contacts';
+const tabs: readonly Tab[] = ['all', 'photos', 'videos', 'voice', 'documents', 'contacts'];
 const inTab = (item: MediaCellItem, tab: Tab) => tab === 'all' || (tab === 'photos' ? ['photo', 'gif', 'sticker'].includes(item.mediaType)
-  : tab === 'videos' ? item.mediaType === 'video' : tab === 'voice' ? ['audio', 'voice'].includes(item.mediaType) : item.mediaType === 'document');
+  : tab === 'videos' ? item.mediaType === 'video' : tab === 'voice' ? ['audio', 'voice'].includes(item.mediaType)
+  : tab === 'contacts' ? isContactFile(item.filename)
+  : item.mediaType === 'document' && !isContactFile(item.filename));
 
 export function FileSelectionScreen() {
   const { t, i18n } = useTranslation();

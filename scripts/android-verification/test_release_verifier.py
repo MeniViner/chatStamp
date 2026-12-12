@@ -28,9 +28,11 @@ CURRENT_PACKAGE = 'com.menis10tec.chatstamp'
 HISTORICAL_PACKAGE = 'com.menis.chatstamp'
 
 
-def manifest(package=CURRENT_PACKAGE, code=20):
+def manifest(package=CURRENT_PACKAGE, code=None):
     """Acceptance fixture, independent of the generated Gradle manifest."""
-    version = '0.2.6' if code == 20 else '0.2.5' if code == 19 else '0.2.0'
+    code = release.CURRENT_VERSION_CODE if code is None else code
+    versions = {21: '0.2.7', 20: '0.2.6', 19: '0.2.5'}
+    version = versions.get(code, '0.2.0')
     namespace = package.removesuffix('.qa')
     return ET.fromstring(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="{package}" android:versionName="{version}" android:versionCode="{code}">

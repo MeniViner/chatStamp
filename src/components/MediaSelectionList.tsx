@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/useAppTheme';
 import { PrimaryButton } from './AppUi';
 import type { MediaType } from '../types/media';
+import { isContactFile } from '../lib/mediaClassifier';
 import { rangeIds, selectionState, setIdsSelected, type SelectionState } from '../store/fileSelectionState';
 
 export type MediaCellItem = Readonly<{
@@ -101,6 +102,7 @@ export const CompactMediaRow = React.memo(function CompactMediaRow(props: MediaC
   const theme = useAppTheme();
   const audio = item.mediaType === 'voice' || item.mediaType === 'audio';
   const transcript = item.sourceKind === 'chat-transcript';
+  const contact = isContactFile(item.filename);
   const held = React.useRef(false);
   const registerRef = React.useCallback((view: View | null) => onRegisterCell(item.id, view), [item.id, onRegisterCell]);
   return <View ref={registerRef} collapsable={false} style={[styles.compact, {
@@ -112,7 +114,7 @@ export const CompactMediaRow = React.memo(function CompactMediaRow(props: MediaC
         <MaterialCommunityIcons name={playing ? 'pause' : 'play'} size={24} color={theme.colors.onPrimary} />
       </View>
     </Pressable> : <View style={[styles.rowIcon, styles.documentIcon, { backgroundColor: theme.colors.secondaryContainer }]}>
-      <MaterialCommunityIcons name={transcript ? 'message-text-outline' : 'file-document-outline'} size={22} color={theme.colors.onSecondaryContainer} />
+      <MaterialCommunityIcons name={contact ? 'account-box-outline' : transcript ? 'message-text-outline' : 'file-document-outline'} size={22} color={theme.colors.onSecondaryContainer} />
     </View>}
     <Pressable style={styles.rowText} accessibilityRole="button" accessibilityLabel={t('picker.openItem', { name: transcript ? `${t('picker.transcript')}, ${item.filename}` : item.filename, sender: item.sender, date: item.dateLabel })}
       accessibilityState={{ selected }} onPress={() => { if (!held.current) onOpen(item.id); held.current = false; }}

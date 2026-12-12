@@ -1,6 +1,10 @@
 # chatStamp — Google Play continuation
 
-## Current checkpoint — 11 December 2026, remembered date filters 0.2.6 (20)
+## Current checkpoint — 12 December 2026, contact files filter 0.2.7 (21)
+
+The signed 0.2.7/code21 production AAB is in `dist/play/release-0.2.7-21/` (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`). Contact files (`.vcf`) now have their own dedicated **Contacts** tab in the selection screen, separate from **Documents**. The bundle was uploaded through the Android Publisher API to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`. Google Play review/availability to testers and installation on physical handsets remain **UNVERIFIED**.
+
+## Previous checkpoint — 11 December 2026, remembered date filters 0.2.6 (20)
 
 The signed 0.2.6/code20 production AAB is in `dist/play/release-0.2.6-20/` (50,882,935 bytes, SHA-256 `b006a25fb5dbb63485517aa03392f23a966c66011d87cffc78aebd73f0b3faeb`). The selection screen now remembers a lower-bound message-date filter and sort direction per chat, offers All/Today/Last 7 days/Last 30 days/Since last export presets, and clears with **Show all**. An explicit clear no longer falls back to the newest history export. The bundle was uploaded through the Android Publisher API to **Internal testing** and **Alpha**; both tracks report 0.2.6 (20) `completed`. Google Play review/availability to testers and installation on physical handsets remain **UNVERIFIED**.
 

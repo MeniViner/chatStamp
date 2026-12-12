@@ -67,7 +67,8 @@
       "photos": "Photos",
       "videos": "Videos",
       "voice": "Voice",
-      "documents": "Documents"
+      "documents": "Documents",
+      "contacts": "Contacts"
     },
     "rangeHint": "Hold and drag to select a range, or tap checkboxes and day headings.",
     "skippedEntries": "{{count}} unsupported or unsafe archive entries were excluded.",

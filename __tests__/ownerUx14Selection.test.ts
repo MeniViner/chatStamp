@@ -186,6 +186,52 @@ describe('owner UX14 actual transcript identity and eligible ordering', () => {
   });
 });
 
+describe('contact files have their own selection filter', () => {
+  const contacts = [
+    makeFile('contact-a', 'document', '2019-03-02', 'Contact A.vcf'),
+    makeFile('contact-b', 'document', '2019-03-01', 'CONTACT-B.VCF'),
+  ];
+  const otherDocuments = [
+    makeFile('report', 'document', '2019-02-28', 'report.pdf'),
+    makeFile('notes', 'document', '2019-02-27', 'notes.txt'),
+  ];
+
+  beforeEach(() => {
+    const mixed = [...contacts, ...otherDocuments, makeFile('photo', 'photo', '2019-02-26')];
+    usePipelineStore.setState({ mediaFiles: mixed, selectedFileIds: new Set(mixed.map((file) => file.id)) });
+  });
+
+  it('shows a Contacts tab with only VCF files and keeps other documents out of it', async () => {
+    const renderer = await mount();
+    await press(category(renderer, 'contacts'));
+    expect(ids(renderer)).toEqual(['contact-a', 'contact-b']);
+    expect(find(renderer, 'SelectionFooter').props).toMatchObject({ selected: 2, total: 2 });
+    await press(category(renderer, 'documents'));
+    expect(ids(renderer)).toEqual(['report', 'notes']);
+    expect(find(renderer, 'SelectionFooter').props).toMatchObject({ selected: 2, total: 2 });
+    await press(category(renderer, 'all'));
+    expect(ids(renderer)).toEqual(['contact-a', 'contact-b', 'report', 'notes', 'photo']);
+  });
+
+  it('selects and clears only the contact files without touching hidden selections', async () => {
+    const renderer = await mount();
+    await press(category(renderer, 'contacts'));
+    await act(async () => find(renderer, 'MediaSelectionList').props.onToggle('contact-a'));
+    expect(find(renderer, 'SelectionFooter').props).toMatchObject({ selected: 1, total: 2 });
+    await act(async () => find(renderer, 'SelectionFooter').props.onToggleAll());
+    expect(usePipelineStore.getState().selectedFileIds).toEqual(new Set(['report', 'notes', 'photo', 'contact-a', 'contact-b']));
+    await act(async () => find(renderer, 'SelectionFooter').props.onToggleAll());
+    expect(usePipelineStore.getState().selectedFileIds).toEqual(new Set(['report', 'notes', 'photo']));
+  });
+
+  it('hides the Contacts tab when the chat contains no contact files', async () => {
+    const mixed = [makeFile('ordinary', 'document', '2019-02-26', 'report.pdf')];
+    usePipelineStore.setState({ mediaFiles: mixed, selectedFileIds: new Set(['ordinary']) });
+    const renderer = await mount();
+    expect(renderer.root.findAllByType(host('Chip')).some((node) => JSON.stringify(node.props.children).includes('picker.tabs.contacts'))).toBe(false);
+  });
+});
+
 it('keeps the applied date range when an invalid draft is dismissed, including on the next save', async () => {
   const renderer = await mount();
   const openFilters = () => press(find(renderer, 'IconButton', node => node.props.accessibilityLabel === 'picker.filters'));
