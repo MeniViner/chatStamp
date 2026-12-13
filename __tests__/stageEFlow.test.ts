@@ -39,6 +39,7 @@ vi.mock('../src/store/settingsStore', async () => {
     select({ settings: control.settings ?? defaultSettings, updateSettings: control.updateSettings }) };
 });
 vi.mock('../src/store/historyStore', () => ({
+  reconcileLegacyHistory: vi.fn(),
   useHistoryStore: (select: (state: { items: ExportHistoryItem[] }) => unknown) => select({ items: control.history })
 }));
 vi.mock('../src/components/AppUi', async () => {

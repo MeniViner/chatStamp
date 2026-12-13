@@ -126,7 +126,6 @@
     "transcriptRetry": "ניסיון נוסף",
     "transcriptEmpty": "התמליל ריק.",
     "transcriptSection": "קטע {{current}} בתמליל",
-    "transcriptMe": "מי מהם אני?",
     "transcriptPreviousSection": "הקטע הקודם",
     "transcriptNextSection": "המשך התמליל",
     "transcriptEnd": "סוף התמליל",
@@ -180,9 +179,7 @@
   "import": {
     "sharedExportName": "ייצוא WhatsApp",
     "chooseZip": "בחירת קובץ ZIP",
-    "heroTitle": "שחזור תאריכי מדיה מ-WhatsApp",
-    "shareTitle": "משתפים מ־WhatsApp ישר לכאן",
-    "shareBody": "אין צורך לשמור קובץ ידנית. מייצאים את השיחה מ־WhatsApp כולל מדיה ובוחרים ב־ChatStamp בחלון השיתוף.",
+    "shareTitle": "ייבוא מ־WhatsApp",
     "openGuide": "איך משתפים מ־WhatsApp?"
   },
   "onboarding": {
@@ -478,7 +475,7 @@
   },
   "session": {
     "discardTitle": "לצאת מהייבוא?",
-    "discardBody": "הקבצים הזמניים של הייבוא יימחקו. קבצים שכבר נשמרו במכשיר יישארו.",
+    "discardBody": "השיחה תישאר בספרייה. הקבצים הזמניים יימחקו.",
     "discard": "יציאה",
     "replaceTitle": "לפתוח את השיחה ששותפה?",
     "replaceBody": "הייבוא הנוכחי יבוטל והשיחה החדשה ששותפה תיפתח.",
@@ -542,16 +539,25 @@
     }
   },
   "library": {
+    "findParticipant": "חיפוש משתתף",
+    "sharedMedia": "מדיה משותפת",
+    "temporary": "זמני",
+    "mediaState": {
+      "unsaved": "לא נשמר",
+      "deleted": "הקובץ לא נמצא",
+      "revoked": "אין הרשאת גישה",
+      "unsupported": "סוג הקובץ לא נתמך",
+      "corrupt": "הקובץ ריק או פגום",
+      "readError": "לא ניתן לקרוא את הקובץ"
+    },
     "title": "שיחות",
     "search": "חיפוש שיחה",
-    "lastExport": "ההודעה האחרונה שיוצאה · {{date}}",
-    "emptyTitle": "השיחות שלך יופיעו כאן",
-    "emptyBody": "אפשר לייבא שיחה מוואטסאפ ולשמור עותק במכשיר.",
+    "emptyBody": "כדי לקרוא שיחה, בוחרים קובץ ZIP מוואטסאפ.",
     "showingAll": "כל הקבצים",
     "showingNew": "קבצים חדשים",
     "newOnly": "חדשים בלבד",
     "showAll": "הצגת הכול",
-    "identity": "מי המשתתף שלך בשיחה?",
+    "identity": "מי אני בשיחה?",
     "identityError": "לא הצלחנו לשמור את הבחירה.",
     "view": "פתיחת שיחה",
     "unavailable": "התמליל המקורי אינו זמין. אפשר לייבא את השיחה מחדש.",
@@ -561,7 +567,6 @@
     "removeRecord": "הסרת רשומת ייצוא",
     "mediaUnavailable": "{{filename}} · לא זמין",
     "openMedia": "פתיחת {{filename}}",
-    "outputUnavailable": "הקובץ הזה אינו זמין.",
     "shareSelected": "שיתוף {{count}} קבצים"
   }
 }

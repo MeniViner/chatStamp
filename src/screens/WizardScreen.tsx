@@ -17,7 +17,7 @@ type WizardScreenProps = {
   actions?: React.ReactNode;
   scroll?: false;
   contentStyle?: ViewStyle;
-  titleMode?: 'large' | 'compact';
+  titleMode?: 'large' | 'compact' | 'none';
 };
 
 export function WizardScreen({

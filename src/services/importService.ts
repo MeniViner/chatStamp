@@ -100,6 +100,7 @@ export async function importWhatsAppZip({
     const parsedChat = await parseWhatsAppChatTextAsync(chatText, extractedMediaFiles, {
       timeZone, skippedPaths: extraction.skippedEntries.map((entry) => entry.sourcePath)
     });
+    if (!parsedChat.preview.totalMessages) throw new PipelineError('NO_TRANSCRIPT');
     logger.debug('Number of parsed messages', parsedChat.preview.totalMessages);
     if (extractedMediaFiles.length === 0) {
       logger.warn('No supported media files found in export', {
@@ -272,5 +273,5 @@ export function buildConversationImport(text: string, parsed: ChatParseResult, n
     const attachments = entry.kind === 'message' && entry.messageIndex !== undefined ? assignments.get(entry.messageIndex) : undefined;
     messages.push({ entry, clock, date: entry.date, attachments });
   }
-  return { name: outputChatName(name), importedAt: new Date().toISOString(), transcriptId, transcriptDigest, messages, extraFiles };
+  return { name: name.trim().replace(/\.zip$/i, '') || outputChatName(name), importedAt: new Date().toISOString(), transcriptId, transcriptDigest, messages, extraFiles };
 }

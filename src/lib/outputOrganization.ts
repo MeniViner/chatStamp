@@ -74,7 +74,13 @@ export function outputChatName(zipName?: string): string {
   return sanitizePathSegment(zipName?.replace(/\.zip$/i, '') ?? legacyOutputFolderLabels.importedChat);
 }
 
-export function displayOutputChatName(zipName: string | undefined, labels: OutputFolderLabels = legacyOutputFolderLabels): string {
+export function displayOutputChatName(name?: string, fallback: string | OutputFolderLabels = legacyOutputFolderLabels): string {
+  const value = (name ?? '').trim().replace(/\.(?:zip|txt)$/iu, '').trim()
+    .replace(/^(?:whatsapp\s+chat\s+with|צ[׳'’]אט\s+(?:ב[־-]?)?whatsapp\s+עם)(?:\s+|$)/iu, '').trim();
+  return value || (typeof fallback === 'string' ? fallback : fallback.importedChat);
+}
+
+export function exportChatFolderName(zipName: string | undefined, labels: OutputFolderLabels = legacyOutputFolderLabels): string {
   return sanitizePathSegment(zipName?.replace(/\.zip$/i, '') ?? '', labels.importedChat);
 }
 

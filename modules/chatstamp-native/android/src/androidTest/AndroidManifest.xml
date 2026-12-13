@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The standalone test application does not run the Expo app manifest plugin. -->
+  <application android:localeConfig="@xml/chatstamp_locales" />
+</manifest>

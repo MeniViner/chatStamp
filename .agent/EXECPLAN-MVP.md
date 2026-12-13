@@ -972,3 +972,16 @@ New selected masters,exports,prompts,mechanical tool,asset checks and a concise 
 - Owner authorization: deliver the corrected build to Google Play testing so both testers can update and repeat a real WhatsApp export. Preserve existing signing identity, testing audiences and production app data.
 - Result: version bumped to 0.2.4/code 18; signed production AAB and isolated minified QA APK passed static release policy. Fresh host smoke, 67 JVM, 78 connected tests and both 11/11 synthetic QA save layouts passed. QA outputs and fixture were removed and emulator control restored. See the dated verification entry for exact scope.
 - Play gate: no service account authorized for chatStamp Android Publisher was available. Two local service accounts are tied to a Cloud project with `SERVICE_DISABLED` for the API; the cached OAuth identity lacked publisher scope. **Try another way:** prepare exact bilingual notes and owner Console upload steps in the dedicated release folder. There has been no upload or track activation; Play install and real-export/Gallery acceptance remain open. Keep PR unmerged.
+
+## 2026-12-13 — Conversation library repair
+
+- [x] Check branches, PR changes, release record, repository guidance, existing screenshots and archive boundaries. Preserve local work.
+- [x] Both readers: toolbar-only identity, explicit searchable selection, dismissal, exact global match, durable change and failure. Check 2/7/100 senders.
+- [x] Normalize English and Hebrew display titles, extensions and fallback across Home, import, reader and history. Preserve matching, folders, receipts and filters.
+- [x] Home: single navigation, compact guide, empty state, activity, preview, search, virtualized rows, accessible footer. Exercise 0/1/5/50/200 items.
+- [ ] Share and picker: text, mixed, repeated, partial, declined and cancelled saves, persistence errors and invalid input.
+- [x] Startup: bounded legacy reconciliation, verified media, associations, invalid links, interruption, deletion, retry and idempotence.
+- [ ] Zero-copy: inspect MediaStore and SAF access, grants, receipts, duplicate policy, cleanup, selected-only saves and reference reuse. Check saved, temporary, alternate, unsaved, missing, revoked, unsupported, corrupt and read-error states across inline media, audio, video, documents, viewer and shared media.
+- [ ] Inspect both directions, mixed text, scaling, safe areas, themes, accessibility and compact shared controls. Run smoke, QA artifact inspection, emulator, cold restart and physical acceptance separately.
+
+Implementation and synthetic results are recorded in docs/VERIFICATION.md. Open items include physical share, SAF, scale, decoder integrity and device date checks.

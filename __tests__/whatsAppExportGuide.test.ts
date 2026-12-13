@@ -2,6 +2,7 @@ import React from 'react';
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppNavigator } from '../src/screens/AppNavigator';
+import { useConversationStore } from '../src/store/conversationStore';
 import { usePipelineStore } from '../src/store/pipelineStore';
 import en from '../src/i18n/locales/en.json';
 import he from '../src/i18n/locales/he.json';
@@ -12,6 +13,7 @@ const control = vi.hoisted(() => ({
   reset: vi.fn(), permission: vi.fn(), allowRTL: vi.fn(), forceRTL: vi.fn(), openURL: vi.fn(),
   pending: null as NativeSharedZipResult | null, shareSubscribers: new Set<() => void>(), accept: vi.fn(), dismiss: vi.fn(),
 }));
+vi.mock('../src/store/historyStore', () => ({ reconcileLegacyHistory: vi.fn() }));
 vi.mock('react-native', () => ({
   View: 'View', ScrollView: 'ScrollView', FlatList: 'FlatList', Pressable: 'Pressable', StatusBar: 'StatusBar',
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
@@ -81,6 +83,7 @@ beforeEach(() => {
   control.dismiss.mockImplementation(() => { control.pending = null; control.shareSubscribers.forEach((callback) => callback()); });
   control.attach.mockReturnValue(() => undefined);
   usePipelineStore.getState().reset();
+  useConversationStore.setState({ items: [], loaded: false });
 });
 afterEach(async () => { await act(async () => renderers.splice(0).forEach((renderer) => renderer.unmount())); });
 async function mount() {
@@ -90,9 +93,8 @@ async function mount() {
 }
 const textValues = (renderer: ReactTestRenderer) => renderer.root.findAllByType(host('Text')).map((node) => node.props.children);
 const button = (renderer: ReactTestRenderer, key: string) => renderer.root.findAllByType(host('Button')).find((node) => node.props.children === translate(key))!;
-/** A real home list row or banner: a Pressable labelled "title" or "title, description". */
-const entry = (renderer: ReactTestRenderer, key: string) => renderer.root.findAllByType(host('Pressable'))
-  .find((node) => node.props.accessibilityRole === 'button' && (node.props.accessibilityLabel === translate(key) || String(node.props.accessibilityLabel).startsWith(`${translate(key)}, `)))!;
+const entry = (renderer: ReactTestRenderer, key: string) => renderer.root.findAllByType(host('AppbarAction'))
+  .find((node) => node.props.accessibilityLabel === translate(key))!;
 async function press(node: ReactTestInstance) { await act(async () => { node.props.onPress(); await flush(); }); }
 async function open(renderer: ReactTestRenderer, page = 0) {
   await press(entry(renderer, 'import.openGuide'));
@@ -104,29 +106,45 @@ function assertNoIntakeSideEffects() {
 }
 
 describe('actual bilingual WhatsApp home guidance and guide flow', () => {
-  it.each(['en', 'he'])('prominently exposes direct-share guidance in %s without removing the manual picker fallback', async (language) => {
+  it.each([0, 1, 5, 50, 200])('keeps %i conversations in one virtualized list with stable keys', async (count) => {
+    const renderer = await mount();
+    const items = Array.from({ length: count }, (_, i) => ({
+      id: String(i), name: 'WhatsApp Chat with Family ' + i, updatedAt: '2026-01-01T00:00:00Z'
+    }));
+    await act(async () => useConversationStore.setState({ items, loaded: true }));
+    const list = () => renderer.root.findByType(host('FlatList'));
+    expect(list().props.data).toHaveLength(count);
+    expect(renderer.root.findAllByType(host('ScrollView'))).toHaveLength(0);
+    if (count) expect(list().props.keyExtractor(list().props.data[count - 1])).toBe(String(count - 1));
+    if (count >= 5) {
+      const search = renderer.root.findByType(host('Searchbar'));
+      await act(async () => search.props.onChangeText('whatsapp chat with'));
+      expect(list().props.data).toHaveLength(0);
+      await act(async () => search.props.onChangeText('family 0'));
+      expect(list().props.data).toHaveLength(1);
+    }
+  });
+
+  it.each(['en', 'he'])('keeps one toolbar action per destination and one ZIP button in %s', async (language) => {
     control.language = language;
     const renderer = await mount();
-    expect(textValues(renderer)).toContain(translate('import.shareTitle'));
-    expect(textValues(renderer)).toContain(translate('import.shareBody'));
-    expect(translate('import.shareBody')).toMatch(/WhatsApp/);
-    // The share guidance is the first, prominent banner and itself opens the guide; a list row offers the same guide.
-    const banner = entry(renderer, 'import.shareTitle');
-    expect(banner.props.accessibilityLabel).toBe(`${translate('import.shareTitle')}, ${translate('import.shareBody')}`);
-    expect(entry(renderer, 'import.openGuide')).toBeDefined();
+    expect(textValues(renderer)).not.toContain(translate('import.shareBody'));
+    for (const key of ['history.title', 'settings.title', 'import.openGuide']) {
+      expect(renderer.root.findAllByType(host('AppbarAction')).filter(node => node.props.accessibilityLabel === translate(key))).toHaveLength(1);
+      expect(textValues(renderer)).not.toContain(translate(key));
+    }
     // "Choose ZIP" is the footer primary action only; no list row duplicates it.
     const choose = renderer.root.findAllByType(host('Button')).filter((node) => node.props.children === translate('import.chooseZip'));
     expect(choose).toHaveLength(1);
     expect(choose[0].props.mode).toBe('contained');
     expect(entry(renderer, 'import.chooseZip')).toBeUndefined();
     expect(renderer.root.findAllByType(host('Pressable')).some((node) => String(node.props.accessibilityLabel ?? '').includes(translate('import.chooseZip')))).toBe(false);
-    expect(entry(renderer, 'history.title').props.accessibilityLabel).toBe(`${translate('history.title')}, ${translate('history.subtitle')}`);
     expect(translate('import.subtitle')).toBe('import.subtitle');
     assertNoIntakeSideEffects();
     await press(choose[0]);
     expect(control.picker).toHaveBeenCalledOnce();
     expect(control.reset).not.toHaveBeenCalled();
-    await press(banner);
+    await open(renderer);
     expect(textValues(renderer)).toContain(translate('whatsAppGuide.steps.openChat.title'));
     expect(control.picker).toHaveBeenCalledOnce();
   });

@@ -1,3 +1,4 @@
+import { displayOutputChatName } from '../lib/outputOrganization';
 import React from 'react';
 import { BackHandler, FlatList, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Menu, Snackbar, Text } from 'react-native-paper';
@@ -168,7 +169,7 @@ function HistoryCard({
         <IconCircle icon={completed ? 'check' : 'alert-outline'} tone={completed ? 'tonal' : 'error'} />
         <View style={styles.headerText}>
           <Text variant="titleMedium" numberOfLines={2} style={[styles.cardTitle, textStyles.start]}>
-            {item.chatName}
+            {displayOutputChatName(item.chatName, t('outputFolders.importedChat'))}
           </Text>
           <Text variant="bodySmall">{formatAppDate(item.exportTimestampIso, i18n.resolvedLanguage ?? 'en')}</Text>
           <StatusBadge label={t(presentation.statusKey)} selected={completed} danger={!completed} />

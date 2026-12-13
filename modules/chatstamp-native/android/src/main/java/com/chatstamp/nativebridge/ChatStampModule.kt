@@ -70,6 +70,36 @@ class ChatStampModule : Module() {
     AsyncFunction("acknowledgeOperationAsync") { operationId: String ->
       nativeCallSync { NativeOperations.acknowledge(context.applicationContext, operationId) }
     }
+    AsyncFunction("probeArchiveMediaAsync") Coroutine { value: String ->
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val app = context.applicationContext
+        val uri = Uri.parse(value)
+        try {
+          when (uri.scheme) {
+            "content" -> app.contentResolver.openInputStream(uri)?.use {
+              if (it.read() < 0) "corrupt" else "available"
+            } ?: "readError"
+            "file" -> {
+              val source = PreviewFileAccess(app).resolve(value)
+              when {
+                source.ownerJob == null -> "unsupported"
+                source.bytes == 0L -> "corrupt"
+                else -> "available"
+              }
+            }
+            else -> "unsupported"
+          }
+        } catch (_: SecurityException) { "revoked" }
+        catch (_: java.io.FileNotFoundException) { "deleted" }
+        catch (failure: PreviewAccessException) {
+          when (failure.reason) {
+            "permission-lost" -> "revoked"
+            "invalid-uri" -> "unsupported"
+            else -> "deleted"
+          }
+        } catch (_: java.io.IOException) { "readError" }
+      }
+    }
     AsyncFunction("canReadSourceAsync") Coroutine { sourceUri: String ->
       kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         SharedExportImporter(context.applicationContext).canReadSource(sourceUri)
@@ -92,15 +122,18 @@ class ChatStampModule : Module() {
           if (source.uri.scheme != "content" || !source.filename.endsWith(".txt", ignoreCase = true) ||
             (source.bytes ?: 0) > cap) null
           else context.contentResolver.openInputStream(source.uri)?.use { input ->
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
             val bytes = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(32 * 1024)
             while (true) {
               val count = input.read(buffer)
               if (count < 0) break
               if (bytes.size() + count > cap) return@use null
+              digest.update(buffer, 0, count)
               bytes.write(buffer, 0, count)
             }
-            bytes.toString(Charsets.UTF_8.name())
+            mapOf("text" to bytes.toString(Charsets.UTF_8.name()),
+              "digest" to digest.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) })
           }
         }
       }

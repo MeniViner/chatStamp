@@ -16,6 +16,7 @@ type BottomSheetProps = {
   children: React.ReactNode;
   footer?: React.ReactNode;
   scrollable?: boolean;
+  expanded?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 };
 
@@ -27,6 +28,7 @@ export function PremiumBottomSheet({
   children,
   footer,
   scrollable = true,
+  expanded = false,
   contentStyle
 }: BottomSheetProps) {
   const { t } = useTranslation();
@@ -55,6 +57,7 @@ export function PremiumBottomSheet({
               styles.sheet,
               {
                 backgroundColor: surfaceRoles(theme).low,
+                height: expanded ? maximumHeight : undefined,
                 maxHeight: maximumHeight
               }
             ]}
@@ -62,7 +65,7 @@ export function PremiumBottomSheet({
             <View style={[styles.handle, { backgroundColor: theme.colors.onSurfaceVariant }]} />
             <View style={styles.header}>
               <View style={styles.headerText}>
-                <Text variant="headlineSmall" style={[styles.title, textStyles.start]}>
+                <Text variant={expanded ? "titleLarge" : "headlineSmall"} style={[styles.title, textStyles.start]}>
                   {title}
                 </Text>
                 {subtitle ? (

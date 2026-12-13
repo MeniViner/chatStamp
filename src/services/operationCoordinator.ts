@@ -10,7 +10,7 @@ import { clearWorkingDirectory, importWhatsAppZip } from './importService';
 import { runSavePipeline, summarizeNativeSave } from './pipelineService';
 import { asPipelineError, PipelineError } from '../lib/pipelineErrors';
 import { createOperationId, isTerminalProgress } from '../lib/operationProgress';
-import { displayOutputChatName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
+import { exportChatFolderName, localizedOutputFolderLabels, outputChatName, type OutputFolderLabels } from '../lib/outputOrganization';
 import { archiveImport, prepareConversationExport, persistConversationExport, forgetConversationExport } from '../store/conversationStore';
 import type { AppSettings, CompletionSummary, ExportLayout } from '../types/media';
 import i18n from '../i18n';
@@ -68,7 +68,7 @@ function captureSavePolicy(zipName?: string, exportLayout?: ExportLayout): SaveP
       defaultFolder: current.defaultFolder ? { ...current.defaultFolder } : current.defaultFolder,
       customFolder: current.customFolder ? { ...current.customFolder } : current.customFolder },
     ...(exportLayout ? { exportLayout } : {}),
-    folderLabels, chatFolderName: displayOutputChatName(zipName, folderLabels),
+    folderLabels, chatFolderName: exportChatFolderName(zipName, folderLabels),
     notificationTitle: i18n.t('operation.notificationTitle'), notificationCancelLabel: i18n.t('operation.cancel')
   };
 }
@@ -182,12 +182,9 @@ export async function beginImport(uri: string, name: string, transcriptChoice?: 
           staleWorkingDirectory = result.workingDirectory;
           if (importId === id && result.conversationImport) {
             const conversation = await archiveImport(result.conversationImport, undefined, (output) =>
-              getChatStampNativeModule().canReadSourceAsync(output.uri)).catch((error: unknown) => {
-                logger.warn('conversationArchiveUnavailable', error);
-                return undefined;
-              });
+              getChatStampNativeModule().canReadSourceAsync(output.uri));
             if (importId === id) {
-              usePipelineStore.getState().setImportResult({ ...result, ...(conversation ? { conversation } : {}) });
+              usePipelineStore.getState().setImportResult({ ...result, conversation });
               return;
             }
           } else if (importId === id) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Button, Chip, IconButton, List, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { readTranscriptPage, searchTranscriptSections, type TranscriptSearch, type TranscriptPage } from '../services/transcriptReader';
@@ -14,11 +14,14 @@ import { surfaceRoles } from './AppUi';
 import { PremiumBottomSheet } from './BottomSheet';
 import { confirmSelf, loadArchive, useConversationStore } from '../store/conversationStore';
 import { resolveSelf, type ArchivedConversation, type ArchivedOutput } from '../lib/conversationArchive';
+import { archiveMediaResolver, type MediaResolution } from '../lib/archiveMedia';
+import { getChatStampNativeModule } from '../native/chatStampNativeModule';
 import { getThumbnail } from '../native/mediaPreviews';
 
 type Props = { uri: string; filename: string } | {
   archive: ArchivedConversation;
-  onOpenMedia: (output: ArchivedOutput) => void;
+  renderScreen?: (actions: React.ReactNode, reader: React.ReactNode, shared: boolean, toggleShared: () => void) => React.ReactElement;
+  onOpenMedia: (output: ArchivedOutput, sender: string, dateLabel: string) => void;
 };
 type MessageEntry = Extract<TranscriptEntry, { kind: 'message' }>;
 
@@ -106,7 +109,6 @@ function TranscriptDocument({ uri, filename }: Extract<Props, { uri: string }>) 
 
   return <View style={styles.reader}>
     {identity.sheet}
-    {identity.chips}
     {current.continued ? <Text variant="bodySmall" style={styles.centerText}>{t('viewer.transcriptContinued')}</Text> : null}
     {!searching && openedHit?.offset === current.offset ? <View style={styles.hit}>
       <Text variant="labelMedium">{t('viewer.transcriptSearchResult')}</Text>
@@ -200,29 +202,39 @@ function useTranscriptIdentity(senders: readonly string[], id?: string, stored?:
   const [open, setOpen] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const me = resolveSelf(senders, selected ?? stored, globalName);
-  const chips = senders.length > 1 ? <View style={styles.identityChips}>
-    <Text variant="labelMedium">{t('viewer.transcriptMe')}</Text>
-    <View style={styles.chipRow}>{senders.map((sender) => <Chip key={sender} selected={sender === me}
-      onPress={() => {
-        const next = sender === me ? undefined : sender;
-        setSelected(next);
-        if (id && next) void confirmSelf(id, next).catch(() => setFailed(true));
-      }}>{sender}</Chip>)}</View>
-  </View> : null;
-  const action = senders.length ? <IconButton icon={me ? 'account-check-outline' : 'account-question-outline'}
-    accessibilityLabel={t('library.identity')} onPress={() => { setFailed(false); setOpen(true); }} /> : null;
-  const sheet = <PremiumBottomSheet visible={open} title={t('library.identity')} onDismiss={() => setOpen(false)}>
+  const theme = useAppTheme();
+  const [filter, setFilter] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const choose = async (sender: string) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (id) await confirmSelf(id, sender);
+      setSelected(sender);
+      setOpen(false);
+    } catch { setFailed(true); }
+    finally { setSaving(false); }
+  };
+  const action = senders.length ? <IconButton style={styles.touchTarget} icon={me ? 'account-check-outline' : 'account-question-outline'}
+    accessibilityLabel={t('library.identity')} onPress={() => { setFilter(''); setFailed(false); setOpen(true); }} /> : null;
+  const sheet = open ? <PremiumBottomSheet visible expanded={senders.length >= 8} title={t('library.identity')} onDismiss={() => { if (!saving) setOpen(false); }}>
     {failed ? <Text accessibilityRole="alert">{t('library.identityError')}</Text> : null}
-    {senders.map((sender) => <List.Item key={sender} title={sender}
-      accessibilityState={{ selected: sender === me }} onPress={() => {
-        if (!id) { setSelected(sender); setOpen(false); return; }
-        void confirmSelf(id, sender).then(() => { setSelected(sender); setOpen(false); }, () => setFailed(true));
-      }} right={sender === me ? (props) => <List.Icon {...props} icon="check" /> : undefined} />)}
-  </PremiumBottomSheet>;
-  return { me, action, sheet, chips };
+    {senders.length >= 8 ? <TextInput accessibilityLabel={t('library.findParticipant')}
+      placeholder={t('library.findParticipant')} placeholderTextColor={theme.colors.onSurfaceVariant}
+      value={filter} onChangeText={setFilter} style={[styles.hit, { color: theme.colors.onSurface }]} /> : null}
+    {senders.filter((sender) => sender.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())).map((sender) =>
+      <Pressable key={sender} accessibilityRole="radio" accessibilityLabel={sender} disabled={saving}
+        accessibilityState={{ checked: sender === me, disabled: saving }} style={styles.participant}
+        onPress={() => { void choose(sender); }}>
+        <MaterialCommunityIcons name={sender === me ? 'radiobox-marked' : 'radiobox-blank'} size={24}
+          color={sender === me ? theme.colors.primary : theme.colors.onSurfaceVariant} />
+        <Text style={styles.flex}>{sender}</Text>
+      </Pressable>)}
+  </PremiumBottomSheet> : null;
+  return { me, action, sheet };
 }
 
-function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: ArchivedConversation }>) {
+function ArchivedTranscript({ archive, onOpenMedia, renderScreen }: Extract<Props, { archive: ArchivedConversation }>) {
   const { t, i18n } = useTranslation();
   const theme = useAppTheme();
   const [searching, setSearching] = React.useState(false);
@@ -248,6 +260,15 @@ function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: 
     }
     return rows;
   }, [archive.messages, locale]);
+  const [shared, setShared] = React.useState(false);
+  const latestOpen = React.useRef<symbol | undefined>(undefined);
+  const session = usePipelineStore((state) => state.conversation);
+  const files = usePipelineStore((state) => state.mediaFiles);
+  const resolve = React.useMemo(() => archiveMediaResolver(archive,
+    (uri) => getChatStampNativeModule().probeArchiveMediaAsync(uri), session, files), [archive, files, session]);
+  const sharedEntries = React.useMemo(() => shared
+    ? archive.messages.filter((message) => message.attachments.length).map((message) => message.entry)
+    : entries, [archive.messages, entries, shared]);
   const byKey = React.useMemo(() => new Map(archive.messages.map((message) => [message.entry.key, message])), [archive.messages]);
   const needle = query.trim().toLocaleLowerCase();
   const hits = React.useMemo(() => needle ? entries.filter((entry) => entry.kind !== 'day'
@@ -266,23 +287,27 @@ function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: 
     pending.current = null;
   }, [searching]);
   const palette = senderPalettes[theme.dark ? 'dark' : 'light'];
-  return <View style={styles.reader}>
+  const actions = <>
+    {searching ? null : <>
+      {renderScreen ? null : <IconButton style={styles.touchTarget} icon={shared ? 'message-text-outline' : 'image-multiple-outline'}
+        accessibilityLabel={t(shared ? 'library.view' : 'library.sharedMedia')} onPress={() => setShared(!shared)} />}
+      {identity.action}
+    </>}
+    <IconButton style={styles.touchTarget} icon={searching ? 'close' : 'magnify'} accessibilityLabel={t(searching ? 'common.close' : 'viewer.transcriptSearch')}
+      onPress={() => { setShared(false); setSearching((value) => !value); setQuery(''); }} />
+  </>;
+  const reader = <View style={styles.reader}>
     {identity.sheet}
-    {identity.chips}
-    <View style={styles.toolbar}>
-      {searching ? <TextInput value={query} maxLength={200} onChangeText={setQuery} autoFocus
-        placeholder={t('viewer.transcriptSearch')} placeholderTextColor={theme.colors.onSurfaceVariant}
-        accessibilityLabel={t('viewer.transcriptSearch')} style={[styles.searchInput, { color: theme.colors.onSurface }]} /> : <View style={styles.flex} />}
-      {searching ? null : identity.action}
-      <IconButton icon={searching ? 'close' : 'magnify'} accessibilityLabel={t(searching ? 'common.close' : 'viewer.transcriptSearch')}
-        onPress={() => { setSearching((value) => !value); setQuery(''); }} />
-    </View>
+    {renderScreen ? null : <View style={styles.toolbar}><View style={styles.flex} />{actions}</View>}
+    {searching ? <View style={styles.toolbar}><TextInput value={query} maxLength={200} onChangeText={setQuery} autoFocus
+      placeholder={t('viewer.transcriptSearch')} placeholderTextColor={theme.colors.onSurfaceVariant}
+      accessibilityLabel={t('viewer.transcriptSearch')} style={[styles.searchInput, { color: theme.colors.onSurface }]} /></View> : null}
     {searching && needle ? <FlatList data={hits} keyExtractor={(entry) => entry.key} keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<Text style={styles.matches}>{t('viewer.transcriptMatches', { count: hits.length })}</Text>}
       ListEmptyComponent={<Text style={styles.centerText}>{t('viewer.transcriptNoMatches')}</Text>}
       renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.hit} onPress={() => jump(item)}>
         {item.kind === 'day' ? null : <Text numberOfLines={3}>{item.kind === 'message' ? `${item.sender} · ` : ''}{item.body}</Text>}
-      </Pressable>} /> : <FlatList ref={list} data={entries} keyExtractor={(entry) => entry.key}
+      </Pressable>} /> : <FlatList ref={list} data={sharedEntries} keyExtractor={(entry) => entry.key}
       style={styles.flex} contentContainerStyle={styles.content} initialNumToRender={20} windowSize={7}
       ListEmptyComponent={<Text style={styles.centerText}>{t('viewer.transcriptEmpty')}</Text>}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -292,9 +317,12 @@ function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: 
         if (item.kind === 'day') return <View style={styles.center}><Text variant="labelMedium" style={styles.dayPill}>{item.date}</Text></View>;
         if (item.kind === 'system') return <View style={styles.center}><Text style={styles.system}>{item.body}</Text></View>;
         if (item.kind === 'text') return <Text selectable style={styles.plain}>{item.body}</Text>;
-        const outputs = (byKey.get(item.key)?.attachments ?? []).map(({ key }) => archive.saved[key]).filter(Boolean);
-        const media = outputs.length ? outputs.map((output) => <ArchiveAttachment key={output.uri} output={output} onPress={() => onOpenMedia(output)} />)
-          : item.attachment ? <Text variant="bodySmall" style={styles.attachment}>{t('library.mediaUnavailable', { filename: item.attachment })}</Text> : undefined;
+        const message = byKey.get(item.key);
+        const attachments = message?.attachments ?? [];
+        const media = attachments.length ? attachments.map((attachment) => <ArchiveAttachment key={attachment.key}
+          attachment={attachment} filename={item.attachment} resolve={resolve} latestOpen={latestOpen}
+          onOpen={(output) => onOpenMedia(output, item.sender, [message?.date, item.time].filter(Boolean).join(' · '))} />)
+          : item.attachment ? <Text variant="bodySmall">{t('library.mediaUnavailable', { filename: item.attachment })}</Text> : undefined;
         return <View accessibilityState={{ selected: focused === item.key }}
           style={focused === item.key ? { backgroundColor: theme.colors.secondaryContainer } : undefined}>
           <MessageBubble entry={item} mine={item.sender === identity.me} showName={item.startsRun}
@@ -302,33 +330,62 @@ function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: 
         </View>;
       }} />}
   </View>;
+  return renderScreen ? renderScreen(actions, reader, shared, () => { setSearching(false); setQuery(''); setShared(!shared); }) : reader;
 }
 
-function ArchiveAttachment({ output, onPress }: { output: ArchivedOutput; onPress: () => void }) {
+function ArchiveAttachment({ attachment, filename, resolve, onOpen, latestOpen }: {
+  attachment: ArchivedConversation['messages'][number]['attachments'][number];
+  filename?: string;
+  resolve: ReturnType<typeof archiveMediaResolver>;
+  onOpen: (output: ArchivedOutput) => void;
+  latestOpen: React.RefObject<symbol | undefined>;
+}) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const [media, setMedia] = React.useState<MediaResolution>();
   const [thumbnail, setThumbnail] = React.useState<string>();
+  const request = React.useRef<symbol | undefined>(undefined);
   React.useEffect(() => {
-    let active = true;
-    if (['photo', 'video', 'gif', 'sticker'].includes(output.mediaType ?? '')) {
-      void getThumbnail(output.uri).then((result) => { if (active && result.available) setThumbnail(result.uri); }).catch(() => undefined);
-    }
-    return () => { active = false; };
-  }, [output.mediaType, output.uri]);
+    const generation = Symbol();
+    request.current = generation;
+    setThumbnail(undefined);
+    setMedia(undefined);
+    void resolve(attachment).then(async (result) => {
+      if (generation !== request.current) return;
+      setMedia(result);
+      const output = result.output;
+      if (output && ['photo', 'video', 'gif', 'sticker'].includes(output.mediaType ?? '')) {
+        const preview = await getThumbnail(output.uri);
+        if (generation === request.current && preview.available) setThumbnail(preview.uri);
+      }
+    });
+    return () => { request.current = undefined; };
+  }, [attachment, resolve]);
+  const output = media?.output;
+  if (!media) return <ActivityIndicator />;
+  if (!output) return <Text variant="bodySmall">{filename} · {t(`library.mediaState.${media.status}`)}</Text>;
   return <Pressable accessibilityRole="button" accessibilityLabel={t('library.openMedia', { filename: output.filename })}
-    style={[styles.attachment, { backgroundColor: surfaceRoles(theme).low, flexWrap: 'wrap', minHeight: 48 }]} onPress={onPress}>
+    style={[styles.attachment, { backgroundColor: surfaceRoles(theme).low, flexWrap: 'wrap', minHeight: 48 }]} onPress={() => {
+      const generation = Symbol();
+      latestOpen.current = generation;
+      request.current = generation;
+      void resolve(attachment).then((result) => {
+        if (request.current !== generation) return;
+        setMedia(result);
+        if (result.output && latestOpen.current === generation) onOpen(result.output);
+      });
+    }}>
     {thumbnail ? <Image source={thumbnail} style={{ width: 126, height: 94, borderRadius: radius.thumbnail }} contentFit="cover" />
       : <MaterialCommunityIcons name={output.mediaType === 'voice' || output.mediaType === 'audio' ? 'play-circle-outline' : 'paperclip'}
         size={22} color={theme.colors.onSurfaceVariant} />}
-    <Text variant="bodySmall" numberOfLines={2} style={styles.attachmentName}>{output.filename}</Text>
+    <Text variant="bodySmall" numberOfLines={2} style={styles.attachmentName}>{output.filename}{media.status === 'temporary' ? ' · ' + t('library.temporary') : ''}</Text>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
   hit: { padding: 12, minHeight: 48 },
   reader: { flex: 1, width: '100%' }, flex: { flex: 1, minWidth: 0 },
-  identityChips: { paddingHorizontal: spacing.gap, paddingVertical: spacing.tinyGap, gap: spacing.tinyGap },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tinyGap },
+  participant: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: spacing.smallGap },
   toolbar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingStart: spacing.smallGap },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: radius.button, paddingStart: 14, marginEnd: spacing.smallGap, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 8, paddingHorizontal: 8, textAlign: 'auto', writingDirection: 'auto' },

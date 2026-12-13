@@ -20,7 +20,7 @@ export type ConversationImport = {
 };
 type ArchivedAttachment = { key: string; digest: string };
 export type ArchivedMessage = Omit<ArchiveInputMessage, 'attachments'> & { attachments: ArchivedAttachment[] };
-export type ArchivedOutput = { uri: string; filename: string; mediaType?: MediaType };
+export type ArchivedOutput = { uri: string; deleted?: boolean; filename: string; mediaType?: MediaType };
 export type ArchivedConversation = {
   version: 1;
   id: string;
@@ -31,6 +31,7 @@ export type ArchivedConversation = {
   nextMessage: number;
   saved: Record<string, ArchivedOutput>;
   lastExportedMessageDate?: string;
+  legacyIds?: string[];
   self?: string;
 };
 
@@ -102,11 +103,16 @@ export function mergeConversation(previous: ArchivedConversation | undefined, in
     list.push(index);
     groups.set(key, list);
   });
+  function sameSource(digest: string, attachment: ImportAttachment) {
+    return digest === attachment.digest || (input.sourceArchiveDigest !== undefined &&
+      digest === 'receipt:' + JSON.stringify([input.sourceArchiveDigest, attachment.id]));
+  }
   function compatible(old: ArchivedMessage, incoming: ArchiveInputMessage) {
     if (old.entry.kind !== 'message' || incoming.entry.kind !== 'message' || !incoming.entry.attachment) return true;
     const before = old.attachments.map((attachment) => attachment.digest);
     const after = (incoming.attachments ?? []).map((attachment) => attachment.digest);
     if (before.length && after.length) {
+      if (before.length === 1 && incoming.attachments?.length === 1 && sameSource(before[0], incoming.attachments[0])) return true;
       const ordered = [...after].sort();
       return before.length === after.length && [...before].sort().every((digest, index) => digest === ordered[index]);
     }
@@ -135,9 +141,12 @@ export function mergeConversation(previous: ArchivedConversation | undefined, in
     const attachments = [...old?.attachments ?? []];
     const claimed = new Set<string>();
     for (const attachment of incoming.attachments ?? []) {
-      const previousAttachment = attachments.find((item) => item.digest === attachment.digest && !claimed.has(item.key));
+      const previousAttachment = attachments.find((item) => sameSource(item.digest, attachment) && !claimed.has(item.key));
       const retained = previousAttachment ?? { key: `${key}:a:${attachments.length}`, digest: attachment.digest };
       if (!previousAttachment) attachments.push(retained);
+      else if (previousAttachment.digest !== attachment.digest) {
+        attachments[attachments.indexOf(previousAttachment)] = { ...previousAttachment, digest: attachment.digest };
+      }
       claimed.add(retained.key);
       if (!ambiguous) entries[attachment.id] = retained.key;
     }
@@ -180,7 +189,7 @@ export function mergeConversation(previous: ArchivedConversation | undefined, in
     version: 1, id: previous?.id ?? id, name: previous?.name ?? input.name, updatedAt: input.importedAt,
     transcriptDigests: [...new Set([...(previous?.transcriptDigests ?? []), ...(input.transcriptDigest ? [input.transcriptDigest] : [])])],
     messages: orderedMessages, nextMessage, saved: previous?.saved ?? {}, lastExportedMessageDate: previous?.lastExportedMessageDate,
-    self: previous?.self
+    legacyIds: previous?.legacyIds, self: previous?.self
   };
   return { conversation, entries };
 }

@@ -11,6 +11,7 @@ import { ErrorScreen } from './ErrorScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { ConversationScreen } from './ConversationScreen';
+import { reconcileLegacyHistory } from '../store/historyStore';
 import { useConversationStore } from '../store/conversationStore';
 import { usePipelineStore } from '../store/pipelineStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -28,7 +29,7 @@ export function AppNavigator() {
   const [historyScope, setHistoryScope] = React.useState<string>();
   const closeConversation = React.useCallback(() => setConversationId(undefined), []);
   useEffect(() => {
-    void useConversationStore.getState().load().catch(() => useConversationStore.setState({ loaded: true }));
+    void useConversationStore.getState().load().then(reconcileLegacyHistory).catch(() => useConversationStore.setState({ loaded: true }));
   }, []);
   useEffect(() => {
     if (stage !== 'history') setHistoryScope(undefined);

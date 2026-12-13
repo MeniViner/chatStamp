@@ -111,3 +111,51 @@ describe('durable conversation repository', () => {
     });
   });
 });
+
+describe('recovery and write failures', () => {
+  beforeEach(() => {
+    io.files.clear();
+    io.write.mockReset().mockImplementation(async (name: string, value: unknown) => {
+      io.files.set(name, JSON.stringify(value));
+    });
+  });
+
+  it('keeps both previous identity choices on failed commit', async () => {
+    const store = await reopen();
+    const { conversationId } = await store.archiveImport(fixture());
+    await store.confirmSelf(conversationId, 'Dana');
+    io.write.mockRejectedValueOnce(new Error('disk full'));
+    await expect(store.confirmSelf(conversationId, 'Noa')).rejects.toThrow();
+    const cold = await reopen();
+    expect((await cold.loadArchive(conversationId))?.self).toBe('Dana');
+    expect(cold.useConversationStore.getState().confirmedName).toBe('Dana');
+  });
+
+  it('links only proven legacy receipts, resumes before history linking and honors deletion', async () => {
+    const { recoverReferences } = await import('../src/lib/legacyReferences');
+    const input = { ...fixture(), sourceArchiveDigest: 'a'.repeat(64), transcriptDigest: 'd'.repeat(64) };
+    const message = input.messages[1];
+    if (message.entry.kind !== 'message') throw new Error('fixture');
+    message.entry = { ...message.entry, messageIndex: 1 };
+    delete message.attachments;
+    const row = { ...completion().results![0], messageIndex: 1, senderName: 'Noa', sourceTranscriptPath: '_chat.txt' };
+    const transcript = { ...row, sourceIsTranscript: true };
+    for (const rows of [[row, row], [{ ...row, senderName: 'Dana' }], [{ ...row, outputDeleted: true }]]) {
+      expect((await recoverReferences(input, rows, transcript, 'old', async () => true)).size).toBe(0);
+    }
+    const outputs = await recoverReferences(input, [row], transcript, 'old', async () => true);
+    const initial = await reopen();
+    const first = await initial.archiveImport(input, 'old', undefined, outputs);
+    const cold = await reopen();
+    const again = await cold.archiveImport(input, 'old', undefined, outputs);
+    expect(again.conversationId).toBe(first.conversationId);
+    const fresh = await cold.archiveImport({ ...fixture(), sourceArchiveDigest: input.sourceArchiveDigest,
+      transcriptDigest: input.transcriptDigest }, undefined, async (output) => output.uri === photoUri);
+    expect(fresh.previouslySavedIds).toEqual(['photo-entry']);
+    const archive = await cold.loadArchive(first.conversationId);
+    expect(archive?.messages).toHaveLength(2);
+    expect(archive?.messages[1].attachments).toHaveLength(1);
+    await cold.removeConversation(first.conversationId);
+    await expect((await reopen()).archiveImport(input, 'old')).rejects.toThrow('Removed');
+  });
+});

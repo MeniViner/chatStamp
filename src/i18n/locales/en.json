@@ -126,7 +126,6 @@
     "transcriptRetry": "Try again",
     "transcriptEmpty": "This transcript is empty.",
     "transcriptSection": "Transcript section {{current}}",
-    "transcriptMe": "Which one is you?",
     "transcriptPreviousSection": "Previous section",
     "transcriptNextSection": "Continue transcript",
     "transcriptEnd": "End of transcript",
@@ -180,9 +179,7 @@
   "import": {
     "sharedExportName": "WhatsApp export",
     "chooseZip": "Choose ZIP",
-    "heroTitle": "ChatStamp",
-    "shareTitle": "Share straight from WhatsApp",
-    "shareBody": "There is no need to save an export file yourself. From WhatsApp, export the chat with media and choose ChatStamp in the share sheet.",
+    "shareTitle": "Import from WhatsApp",
     "openGuide": "How to share from WhatsApp"
   },
   "onboarding": {
@@ -477,9 +474,9 @@
     "notificationTitle": "Saving your selected files"
   },
   "session": {
-    "discardTitle": "Discard this import?",
-    "discardBody": "The temporary files for this import will be removed. Files already saved on your phone will remain.",
-    "discard": "Discard",
+    "discardTitle": "Leave without saving files?",
+    "discardBody": "The conversation stays in your library. Temporary files will be removed.",
+    "discard": "Leave",
     "replaceTitle": "Open the shared export?",
     "replaceBody": "The current import will be discarded and the newly shared chat will open.",
     "replace": "Open export",
@@ -542,16 +539,25 @@
     }
   },
   "library": {
+    "findParticipant": "Find a participant",
+    "sharedMedia": "Shared media",
+    "temporary": "Temporary",
+    "mediaState": {
+      "unsaved": "Not saved",
+      "deleted": "File not found",
+      "revoked": "Access lost",
+      "unsupported": "Unsupported file",
+      "corrupt": "Empty or damaged file",
+      "readError": "Cannot read file"
+    },
     "title": "Conversations",
     "search": "Find a conversation",
-    "lastExport": "Last exported message · {{date}}",
-    "emptyTitle": "Your chats will appear here",
-    "emptyBody": "Import a WhatsApp chat export to keep a local copy.",
+    "emptyBody": "Choose a WhatsApp ZIP to read the conversation.",
     "showingAll": "All files",
     "showingNew": "New files",
     "newOnly": "New only",
     "showAll": "Show all",
-    "identity": "Who are you in this chat?",
+    "identity": "Who are you?",
     "identityError": "Could not save your choice.",
     "view": "View conversation",
     "unavailable": "The original transcript is unavailable. You can import it again.",
@@ -561,7 +567,6 @@
     "removeRecord": "Remove export record",
     "mediaUnavailable": "{{filename}} · unavailable",
     "openMedia": "Open {{filename}}",
-    "outputUnavailable": "This file is unavailable.",
     "shareSelected": "Share {{count}} files"
   }
 }

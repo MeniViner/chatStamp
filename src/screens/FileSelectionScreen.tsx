@@ -9,7 +9,7 @@ import { formatSourceDate } from '../lib/dateEvidence';
 import { addDaysToDayKey, dayKeyAt, formatDayKey, isValidDayKey, todayDayKey } from '../lib/dateKeys';
 import { lastExportDayFromHistory, selectionFilterFor, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
 import { logger } from '../lib/logger';
-import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
+import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportChatFolderName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
 import { isContactFile } from '../lib/mediaClassifier';
 import { selectionState, selectionTotals, selectedIdsInOrder, setIdsSelected } from '../store/fileSelectionState';
@@ -205,7 +205,7 @@ export function FileSelectionScreen() {
     }); return () => sub.remove();
   }, [cancelPendingSave, currentId, dismissLayout, dismissViewer, filters, layoutOpen, search]);
   React.useEffect(() => { if (currentId && !visibleIds.includes(currentId)) dismissViewer(); }, [currentId, dismissViewer, visibleIds]);
-  return <WizardScreen stage="selectFiles" titleMode="compact" title={zipName ? outputChatName(zipName) : t('outputFolders.importedChat')} onBack={() => { cancelPendingSave(); setDiscard(true); }}
+  return <WizardScreen stage="selectFiles" titleMode="compact" title={displayOutputChatName(zipName, t('outputFolders.importedChat'))} onBack={() => { cancelPendingSave(); setDiscard(true); }}
     actions={<><IconButton icon="magnify" accessibilityLabel={t('picker.search')} onPress={() => setSearch((value) => !value)} /><IconButton icon="filter-variant" accessibilityLabel={t('picker.filters')} onPress={openFilters} /><IconButton icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => { cancelPendingSave(); Keyboard.dismiss(); openOverlay('settings'); }} /></>}
     footer={<SelectionFooter {...totals} saving={startingSave} state={allState} onToggleAll={toggleAll} onSave={showExportLayout} />}>
     {savedIds.size ? <View style={styles.activeFilter}>
@@ -261,7 +261,7 @@ export function FileSelectionScreen() {
     </PremiumBottomSheet>
     {layoutOpen ? <ExportLayoutSheet visible path={`${settings.saveDestinationMode === 'custom-folder' ?
       settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.customFolder') : DEFAULT_OUTPUT_ROOT}/${
-      displayOutputChatName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
+      exportChatFolderName(zipName, localizedOutputFolderLabels((key) => t(key)))}`}
       timestamped={settings.outputOrganization.createExportTimestampFolder} count={totals.selected} layout={layout} alternateLayout={alternateLayout}
       categories={new Set(visibleItems.filter((item) => selectedIds.has(item.id)).map((item) => exportFolderKind(item.mediaType)))}
       needsFolder={needsFolder} busy={startingSave} failed={folderFailed}

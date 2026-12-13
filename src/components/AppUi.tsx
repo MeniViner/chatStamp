@@ -89,7 +89,7 @@ export function AppScreenScaffold({
         {onBack ? <Appbar.BackAction accessibilityLabel={t('common.back')} disabled={backDisabled} onPress={onBack} /> : null}
         <View style={styles.flex}>
           {titleMode === 'compact' ? (
-            <Text variant="titleLarge" numberOfLines={1} ellipsizeMode="tail" accessibilityRole="header"
+            <Text variant="titleMedium" numberOfLines={1} ellipsizeMode="tail" accessibilityRole="header"
               style={[styles.compactTitle, textStyles.start]}>
               {title}
             </Text>
@@ -354,6 +354,7 @@ export function ListItem({
   accessibilityRole,
   accessibilityState,
   children,
+  compact = false,
   titleNumberOfLines
 }: {
   icon?: IconName;
@@ -368,6 +369,7 @@ export function ListItem({
   accessibilityRole?: 'button' | 'radio' | 'switch' | 'checkbox' | 'link';
   accessibilityState?: { checked?: boolean; selected?: boolean; disabled?: boolean };
   children?: React.ReactNode;
+  compact?: boolean;
   titleNumberOfLines?: number;
 }) {
   const theme = useAppTheme();
@@ -387,7 +389,7 @@ export function ListItem({
           {title}
         </Text>
         {description ? (
-          <Text variant="bodyMedium" style={[textStyles.start, { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }]}>
+          <Text variant="bodyMedium" numberOfLines={compact ? 2 : undefined} style={[textStyles.start, { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }]}>
             {description}
           </Text>
         ) : null}
@@ -395,7 +397,7 @@ export function ListItem({
       {trailing}
     </>
   );
-  const rowStyle = [styles.listItem, extras ? styles.listItemWithExtras : null, { opacity: disabled ? 0.5 : 1 }];
+  const rowStyle = [styles.listItem, compact ? styles.compactRow : null, extras ? styles.listItemWithExtras : null, { opacity: disabled ? 0.5 : 1 }];
   const selectedSurface = selected ? { backgroundColor: theme.colors.secondaryContainer } : null;
   if (!onPress) {
     return <View style={selectedSurface}><View style={rowStyle}>{body}</View>{extras}</View>;
@@ -852,6 +854,7 @@ function createStyles() {
     paddingHorizontal: spacing.compactInner,
     paddingVertical: 14
   },
+  compactRow: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 0, gap: 12 },
   listItemWithExtras: {
     paddingBottom: 6
   },
