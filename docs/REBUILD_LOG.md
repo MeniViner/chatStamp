@@ -1749,3 +1749,7 @@ Started from fix/core-rebuild 0929559 after checking PRs 1–4 and the 0.2.8 tes
 Startup repairs missing links serially after both stores load. It yields between records and remembers failed source lookups. Removal records prevent automatic re-creation. Legacy receipts need matching transcript, message position, sender and attachment evidence. Only an exact source archive hash and entry identity can upgrade a receipt to an incoming digest. The reader resolves direct URIs, equal-digest alternatives and matching session files without persisting media. Probe results describe access and empty streams, not complete decoder integrity.
 
 Try another way — GitHub rejected the large PR 1 diff, so inspected the local merge. A missing Java runtime was resolved by selecting Homebrew JDK 17. Direct-share doubles needed the real archive storage contract. The standalone test APK omitted the locale resource despite the main application plugin. Inspecting the packaged manifest led to an explicit Android test manifest. Narrow-screen inspection led to a separate Home heading, compact conversation rows, shared media in the reader menu and an expanded participant sheet for searchable groups.
+
+## 2026-12-13 — 0.2.9 (23) release candidate
+
+Merged the main screenshot gallery into the development branch. Try another way — the previous Android CI policy rejected stale native version metadata. Aligned Expo, npm, the local module and Android Gradle versions for code 23. Play readback before upload showed code 22 on Internal and Alpha and no production release.

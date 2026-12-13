@@ -1,1 +1,1 @@
-Browse imported conversations on your device, search their messages, and reopen saved attachments. Repeat exports show new files first. Settings, sharing, and folder browsing are simpler, and supported Android versions can change ChatStamp’s language in system settings.
+Find conversations on Home, even if you skipped saving files. Search messages and choose your name from the toolbar. Photos, videos, voice notes and documents open from their saved locations without a second permanent copy. ChatStamp also restores older conversations when their saved transcripts are readable.
