@@ -37,6 +37,8 @@ vi.mock('../src/screens/WizardScreen', async () => {
 vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (value: unknown) => unknown) => select({ settings: { developerMode: false, customFolder: null } }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ discardImport: state.discard, startSaving: vi.fn() }));
 vi.mock('../src/native/androidIntents', () => ({ openGalleryBestEffort: state.openGallery, openSavedFileBestEffort: state.openFile,
+  openExportFolderBestEffort: ({ outputDirectory, outputFolderPath, folderTreeUri }: { outputDirectory?: string; outputFolderPath?: string; folderTreeUri?: string | null }) =>
+    state.openFolder(outputDirectory ?? outputFolderPath, folderTreeUri ? { treeUri: folderTreeUri, persistedPermission: true } : null, outputDirectory ?? outputFolderPath),
   openFolderBestEffort: state.openFolder, shouldShowOpenGallery: (rows: SaveFileResult[]) => rows.some((row) => row.ok && row.mediaType === 'photo') }));
 vi.mock('../src/native/outputFiles', () => ({ shareOutputFiles: vi.fn() }));
 // Each color resolves to its role name so the banner tone stays observable.

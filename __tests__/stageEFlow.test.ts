@@ -20,6 +20,13 @@ vi.mock('react-native', () => ({ View: 'View', ScrollView: 'ScrollView', FlatLis
   BackHandler: { addEventListener: (_name: string, listener: () => boolean) => { control.listeners.push(listener); return { remove: () => { control.listeners.splice(control.listeners.indexOf(listener), 1); } }; } },
 }));
 vi.mock('react-native-paper', () => ({ Button: 'Button', Chip: 'Chip', IconButton: 'IconButton', Searchbar: 'Searchbar', Text: 'Text', TextInput: 'TextInput', Surface: 'Surface', ActivityIndicator: 'ActivityIndicator', ProgressBar: 'ProgressBar' }));
+vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
+vi.mock('expo-image', () => ({ Image: 'Image' }));
+vi.mock('expo-file-system', () => ({ File: class {} }));
+vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({
+  readStoreFileAsync: async () => null, writeStoreFileAtomicAsync: async () => undefined,
+  listStoreFilesAsync: async () => [], deleteStoreFileAsync: async () => undefined,
+}) }));
 vi.mock('../src/components/MediaSelectionList', () => ({ MediaSelectionList: 'MediaSelectionList', SelectionFooter: 'SelectionFooter' }));
 vi.mock('../src/components/MediaViewer', () => ({ MediaViewer: 'MediaViewer', useSharedMediaAudio: () => control.audio, useViewerVideoController: () => control.video }));
 vi.mock('../src/components/useMediaThumbnails', () => ({ useMediaThumbnails: () => ({ thumbnails: new Map(), onViewableIds: () => undefined, onThumbnailError: () => undefined }) }));

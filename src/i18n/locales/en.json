@@ -27,10 +27,6 @@
     "followDeviceZone": "Use device time zone",
     "zoneSearch": "Search time zones",
     "noZones": "No matching time zones",
-    "zoneInput": "Time zone (e.g. Asia/Jerusalem)",
-    "applyZone": "Apply time zone",
-    "useDeviceZone": "Confirm {{zone}} for future imports",
-    "invalidZone": "Enter a valid time zone, such as Asia/Jerusalem.",
     "sourceDate": "Source date: {{date}}",
     "sender": "Sender: {{sender}}",
     "entry": "Transcript entry {{number}}",
@@ -73,7 +69,6 @@
       "documents": "Documents",
       "contacts": "Contacts"
     },
-    "rangeHint": "Hold and drag to select a range, or tap checkboxes and day headings.",
     "skippedEntries": "{{count}} unsupported or unsafe archive entries were excluded.",
     "matchCoverage": "Linked to messages: {{matched}} of {{total}} files",
     "messageCounts": "{{messages}} parsed messages · {{senders}} senders · {{unparsed}} unparsed entries",
@@ -91,12 +86,11 @@
     "rangeToday": "Today",
     "last7Days": "Last 7 days",
     "last30Days": "Last 30 days",
-    "sinceLastExport": "Since last export ({{date}})",
     "activeFrom": "Filtered from {{date}}",
     "activeTo": "Filtered until {{date}}",
     "activeRange": "Filtered from {{from}} to {{to}}",
     "clearDates": "Show all",
-    "filterMemoryHint": "The start date is saved for this chat and applies automatically to the next export. You can clear it at any time.",
+    "sinceLastExport": "Since last export ({{date}})",
     "from": "From (YYYY-MM-DD)",
     "to": "To (YYYY-MM-DD)",
     "invalidDate": "Enter valid dates with the start before the end.",
@@ -132,13 +126,13 @@
     "transcriptRetry": "Try again",
     "transcriptEmpty": "This transcript is empty.",
     "transcriptSection": "Transcript section {{current}}",
+    "transcriptMe": "Which one is you?",
     "transcriptPreviousSection": "Previous section",
     "transcriptNextSection": "Continue transcript",
     "transcriptEnd": "End of transcript",
     "transcriptContinued": "This section begins in the middle of a long message or text block.",
     "transcriptSearchResult": "Selected search result",
     "transcriptSearch": "Search the transcript",
-    "transcriptMe": "Which one is you?",
     "transcriptMatches": "Matches in this section: {{count}}",
     "transcriptNoMatches": "No matches",
     "transcriptAttachment": "Attached file"
@@ -187,8 +181,6 @@
     "sharedExportName": "WhatsApp export",
     "chooseZip": "Choose ZIP",
     "heroTitle": "ChatStamp",
-    "heroBody": "Save files from a WhatsApp export and see which message dates can be verified.",
-    "infoLocalBody": "Files are processed on this device. No accounts, cloud upload, or server APIs.",
     "shareTitle": "Share straight from WhatsApp",
     "shareBody": "There is no need to save an export file yourself. From WhatsApp, export the chat with media and choose ChatStamp in the share sheet.",
     "openGuide": "How to share from WhatsApp"
@@ -236,14 +228,9 @@
   },
   "settings": {
     "title": "Settings",
-    "recommended": "Recommended",
-    "change": "Change",
     "historyCleared": "History cleared.",
     "saveLocation": "Current save location",
-    "defaultAccurateFolder": "ChatStamp folder in internal storage",
-    "defaultAccurateFolderBody": "Saved automatically to the ChatStamp folder inside Download. No folder access approval is needed.",
     "customFolder": "Save to another folder",
-    "customFolderBody": "Use Android's folder picker to choose a different destination.",
     "chooseFolder": "Change folder",
     "resetToDefault": "Restore default folder",
     "folderUnavailable": "Choose a folder to restore access",
@@ -256,68 +243,44 @@
       "files": "Exported files"
     },
     "folderPickFailed": "Folder selection failed.",
-    "customFolderDateAccuracy": "Custom folder date accuracy",
     "outputOrg": "Export folders",
-    "outputOrgSubtitle": "Choose how exported files are arranged inside the destination.",
-    "outputOrgFooter": "The organization mode applies to the ChatStamp folder and any folder you choose.",
     "organizationModes": {
       "all-in-one": {
-        "title": "Everything in one folder",
-        "body": "All exported files stay together in a single folder.",
-        "example": "ChatStamp/Example chat"
+        "title": "Everything in one folder"
       },
       "by-type": {
-        "title": "By category",
-        "body": "Photos, videos, audio and documents go into separate folders.",
-        "example": "ChatStamp/Example chat/Photos"
+        "title": "By category"
       },
       "by-sender": {
-        "title": "By sender",
-        "body": "Each sender gets one folder with all their files inside it.",
-        "example": "ChatStamp/Example chat/Dana"
+        "title": "By sender"
       },
       "by-sender-and-type": {
-        "title": "By sender and category",
-        "body": "Each sender gets their own folder, with subfolders for media type.",
-        "example": "ChatStamp/Example chat/Dana/Media"
+        "title": "By sender and category"
       }
     },
     "createExportTimestampFolder": "Dated folder for each export",
     "duplicateHandling": "Duplicate handling",
-    "noExportTimestampFolder": "No export timestamp folder",
     "duplicateModes": {
       "keep-both": "Keep both",
       "skip-existing": "Skip existing",
       "replace-existing": "Replace existing when safe"
     },
     "language": "Language",
-    "languageInfo": "Text changes after saving. A change in layout direction takes effect after restarting the app.",
     "languageOptions": {
       "system": "Use system language",
       "en": "English",
       "he": "Hebrew"
     },
     "languageBodies": {
-      "system": "The app follows the device language.",
-      "en": "Show the interface in English.",
-      "he": "Show the interface in Hebrew with right-to-left layout."
     },
-    "languageSystemFallback": "Use system settings to change this app language.",
-    "languageSettingsFallbackOpened": "Android app-language settings were unavailable, so system settings were opened instead.",
     "openAppLanguageSettings": "Change app language in Android",
     "appearance": "Appearance",
     "systemDefault": "System default",
     "light": "Light",
     "dark": "Dark",
     "dynamicColors": "Use Material You dynamic colors",
-    "dynamicColorsBody": "When supported, Android system colors influence the app palette.",
     "appearanceBodies": {
-      "system": "The app follows the device appearance.",
-      "light": "Warm bright background with soft cards.",
-      "dark": "Warm dark background with readable text."
     },
-    "appOptions": "App options",
-    "welcomeTourBody": "Replay the introduction at any time.",
     "showWelcomeTourAgain": "Show welcome tour again",
     "developerMode": "Developer mode",
     "developerModeToggle": "Developer mode",
@@ -330,8 +293,6 @@
     "clearHistory": "Clear history",
     "clearHistoryTitle": "Clear export history?",
     "clearHistoryBody": "This removes saved history entries from the app. Exported files stay on the device.",
-    "lastOutputFolder": "Last output folder",
-    "noneYet": "None yet",
     "versionBuild": "Version/build",
     "devBuild": "dev",
     "cacheClearedBody": "Temporary import files were removed.",
@@ -339,34 +300,26 @@
     "customFolderDateBody": "Date verification depends on the selected folder.",
     "alwaysUseMessageDate": "Always use message date",
     "alwaysUseMessageDateBody": "Use the date from the chat or its best available estimate instead of the date in the file.",
-    "privacySupport": "Privacy and support",
-    "privacySummary": "Your export is processed on this device. No account, advertising or cloud upload. Sharing or opening a file passes it to the app you choose.",
     "privacyPolicy": "Privacy policy",
     "contactSupport": "Contact support",
     "couldNotOpenLink": "No app could open this link.",
     "saveFailed": "Could not save this setting. Your previous choice is kept.",
     "categories": {
       "saving": {
-        "title": "Saving",
-        "summary": "Location, folders, dates and duplicates"
+        "title": "Saving"
       },
       "language": {
-        "summary": "App and Android language"
       },
       "appearance": {
-        "summary": "Theme and colors"
       },
       "storage": {
-        "title": "History and storage",
-        "summary": "Temporary files and export history"
+        "title": "History and storage"
       },
       "help": {
-        "title": "Help & About",
-        "summary": "Tour, privacy, support and version"
+        "title": "Help & About"
       },
       "advanced": {
-        "title": "Developer settings",
-        "summary": "Developer options and diagnostics"
+        "title": "Developer settings"
       }
     }
   },
@@ -396,9 +349,7 @@
     "title": "Arrange your export",
     "selected": "Selected files · {{count}}",
     "together": "Everything in one folder",
-    "togetherBody": "Keep all selected files in the export folder.",
     "grouped": "Separate by file type",
-    "groupedBody": "Create a subfolder for each selected type.",
     "chooseFolder": "Choose folder and save",
     "save": "Save export",
     "folderSetup": "Choose a destination folder once. It will be reused for future saves.",
@@ -410,24 +361,17 @@
     "startOverTitle": "Start over?",
     "startOverBody": "This will clear the current results and return to import.",
     "startOver": "Start over",
-    "folderPathCopied": "Folder path copied.",
     "openGalleryFallback": "Open Gallery to look for your saved photos and videos.",
     "openSavedFileFallback": "Android could not open this file.",
-    "copyFolderPath": "Copy folder path",
     "openFirstSavedItem": "Open first saved item",
     "openFolder": "Open folder",
-    "openFolderFallbackTitle": "Folder opening depends on your device",
     "folderManagerUnavailable": "The file manager could not open this folder.",
-    "openFolderFallback": "Android could not open this folder directly. Use Files to browse to the destination.",
     "shareOutputFiles": "Share files",
     "shareSheetTitle": "What to share?",
-    "shareAction": "Share",
-    "shareAll": "All files ({{count}})",
     "shareCategory": "{{label}} ({{count}})",
     "shareFailed": "No share target could be opened.",
     "savedWithIssues": "Saved with issues",
     "successTitle": "Media saved successfully.",
-    "outputFolder": "Output folder",
     "status": {
       "failed": "Failed",
       "dateFixed": "Date fixed",
@@ -463,7 +407,6 @@
     "cleanupIncomplete": "Saving finished. Temporary import files may remain on this device.",
     "cleanupFailed": "Could not finish cleanup. Try again; saved files remain.",
     "fileAlreadySaved": "Already saved earlier",
-    "shareBatchHint": "Share up to {{limit}} files at a time. Use Next files for the rest. Opening a share app does not confirm delivery.",
     "shareBatchRange": "Files {{from}}–{{to}} of {{total}}",
     "sharePreviousBatch": "Previous files",
     "shareNextBatch": "Next files",
@@ -477,13 +420,10 @@
     "emptyTitle": "No save actions yet.",
     "emptyBody": "Completed saves will appear here.",
     "summaryCounts": "{{saved}} saved • {{failed}} failed",
-    "mediaCounts": "{{photos}} photos • {{videos}} videos • {{other}} other",
-    "saveFrom": "Save from {{date}}",
     "completed": "Completed",
     "details": "Details",
     "needsCheck": "Needs review",
     "openFolder": "Open folder",
-    "openFolderFallback": "Android could not open the exact folder. Open your Files app and browse to the saved export folder.",
     "shareFiles": "Share files",
     "shareFilesBody": "Choose which saved categories to share from this history item.",
     "delete": "Delete",
@@ -603,7 +543,6 @@
   },
   "library": {
     "title": "Conversations",
-    "import": "Import WhatsApp export",
     "search": "Find a conversation",
     "lastExport": "Last exported message · {{date}}",
     "emptyTitle": "Your chats will appear here",
@@ -623,9 +562,6 @@
     "mediaUnavailable": "{{filename}} · unavailable",
     "openMedia": "Open {{filename}}",
     "outputUnavailable": "This file is unavailable.",
-    "shareSelected": "Share {{count}} files",
-    "shareSelected_one": "Share {{count}} file",
-    "shareSelected_other": "Share {{count}} files",
-    "shareSelected_two": "Share two files"
+    "shareSelected": "Share {{count}} files"
   }
 }

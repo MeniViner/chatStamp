@@ -13,7 +13,7 @@ const control = vi.hoisted(() => ({
   pending: null as NativeSharedZipResult | null, shareSubscribers: new Set<() => void>(), accept: vi.fn(), dismiss: vi.fn(),
 }));
 vi.mock('react-native', () => ({
-  View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', StatusBar: 'StatusBar',
+  View: 'View', ScrollView: 'ScrollView', FlatList: 'FlatList', Pressable: 'Pressable', StatusBar: 'StatusBar',
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   I18nManager: { get isRTL() { return control.language === 'he'; }, allowRTL: control.allowRTL, forceRTL: control.forceRTL },
   PermissionsAndroid: { request: control.permission }, Linking: { openURL: control.openURL },
@@ -25,7 +25,7 @@ vi.mock('react-native-paper', async () => {
   const { createElement } = await import('react');
   return {
     Appbar: { Header: 'AppbarHeader', BackAction: 'AppbarBackAction', Action: 'AppbarAction' },
-    Button: 'Button', Text: 'Text', Surface: 'Surface', Chip: 'Chip', ProgressBar: 'ProgressBar', RadioButton: 'RadioButton', Switch: 'Switch', IconButton: 'IconButton',
+    Button: 'Button', Text: 'Text', Surface: 'Surface', Chip: 'Chip', ProgressBar: 'ProgressBar', ActivityIndicator: 'ActivityIndicator', RadioButton: 'RadioButton', Switch: 'Switch', IconButton: 'IconButton', Searchbar: 'Searchbar',
     Portal: ({ children }: { children: React.ReactNode }) => children,
     Dialog: Object.assign(({ children, ...props }: { children: React.ReactNode }) => createElement('Dialog', props, children),
       { Title: 'DialogTitle', Content: 'DialogContent', Actions: 'DialogActions' }),
@@ -34,7 +34,14 @@ vi.mock('react-native-paper', async () => {
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 vi.mock('expo-image', () => ({ Image: 'Image' }));
+vi.mock('expo-file-system', () => ({ File: class {} }));
+vi.mock('expo-video', () => ({ VideoView: 'VideoView', createVideoPlayer: vi.fn() }));
+vi.mock('expo-audio', () => ({ createAudioPlayer: vi.fn() }));
 vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidateThumbnail: vi.fn() }));
+vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({
+  readStoreFileAsync: async () => null, writeStoreFileAtomicAsync: async () => undefined,
+  listStoreFilesAsync: async () => [], deleteStoreFileAsync: async () => undefined,
+}) }));
 vi.mock('../src/services/operationCoordinator', () => ({
   chooseZip: control.picker, discardImport: control.reset, attachPipelineRuntime: control.attach,
   observePendingShare: (callback: () => void) => { control.shareSubscribers.add(callback); return () => control.shareSubscribers.delete(callback); },

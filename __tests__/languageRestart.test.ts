@@ -6,6 +6,12 @@ vi.mock('react-native', () => ({ I18nManager: { get isRTL() { return native.rtl;
 vi.mock('expo-localization', () => ({ getLocales: () => [{ languageTag: native.tag }] }));
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined } }));
 vi.mock('expo', () => ({ reloadAppAsync: native.reload }));
+vi.mock('../src/native/appLanguage', () => ({
+  supportsSystemAppLanguage: () => false,
+  getPlatformAppLanguage: async () => null,
+  openAppLanguageSettings: async () => 'unsupported',
+  setPlatformAppLanguage: async () => undefined,
+}));
 
 function deferred() {
   let resolve!: () => void;

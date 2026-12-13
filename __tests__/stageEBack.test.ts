@@ -37,7 +37,7 @@ vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (value
 vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (select: (value: unknown) => unknown) => select({ items: [], clearHistory: vi.fn(), deleteHistoryItem: vi.fn() }) }));
 vi.mock('../src/store/onboardingStore', () => ({ useOnboardingStore: (select: (value: unknown) => unknown) => select({ requestReplay: vi.fn() }) }));
 vi.mock('../src/i18n', () => ({ syncI18nLanguage: state.sync }));
-vi.mock('../src/native/appLanguage', () => ({ openAppLanguageSettings: vi.fn() }));
+vi.mock('../src/native/appLanguage', () => ({ supportsSystemAppLanguage: () => false, openAppLanguageSettings: vi.fn() }));
 vi.mock('../src/native/outputFolderPicker', () => ({ openOutputFolderPicker: state.folder }));
 vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({ canReadSourceAsync: state.read, cleanupStaleJobsAsync: vi.fn() }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ discardImport: state.discard, cancelCurrentOperation: state.cancel, beginImport: vi.fn(), chooseZip: vi.fn() }));

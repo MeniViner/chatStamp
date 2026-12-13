@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Button, IconButton, List, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, IconButton, List, Text } from 'react-native-paper';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { readTranscriptPage, searchTranscriptSections, type TranscriptSearch, type TranscriptPage } from '../services/transcriptReader';
@@ -106,6 +106,7 @@ function TranscriptDocument({ uri, filename }: Extract<Props, { uri: string }>) 
 
   return <View style={styles.reader}>
     {identity.sheet}
+    {identity.chips}
     {current.continued ? <Text variant="bodySmall" style={styles.centerText}>{t('viewer.transcriptContinued')}</Text> : null}
     {!searching && openedHit?.offset === current.offset ? <View style={styles.hit}>
       <Text variant="labelMedium">{t('viewer.transcriptSearchResult')}</Text>
@@ -199,6 +200,15 @@ function useTranscriptIdentity(senders: readonly string[], id?: string, stored?:
   const [open, setOpen] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const me = resolveSelf(senders, selected ?? stored, globalName);
+  const chips = senders.length > 1 ? <View style={styles.identityChips}>
+    <Text variant="labelMedium">{t('viewer.transcriptMe')}</Text>
+    <View style={styles.chipRow}>{senders.map((sender) => <Chip key={sender} selected={sender === me}
+      onPress={() => {
+        const next = sender === me ? undefined : sender;
+        setSelected(next);
+        if (id && next) void confirmSelf(id, next).catch(() => setFailed(true));
+      }}>{sender}</Chip>)}</View>
+  </View> : null;
   const action = senders.length ? <IconButton icon={me ? 'account-check-outline' : 'account-question-outline'}
     accessibilityLabel={t('library.identity')} onPress={() => { setFailed(false); setOpen(true); }} /> : null;
   const sheet = <PremiumBottomSheet visible={open} title={t('library.identity')} onDismiss={() => setOpen(false)}>
@@ -209,7 +219,7 @@ function useTranscriptIdentity(senders: readonly string[], id?: string, stored?:
         void confirmSelf(id, sender).then(() => { setSelected(sender); setOpen(false); }, () => setFailed(true));
       }} right={sender === me ? (props) => <List.Icon {...props} icon="check" /> : undefined} />)}
   </PremiumBottomSheet>;
-  return { me, action, sheet };
+  return { me, action, sheet, chips };
 }
 
 function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: ArchivedConversation }>) {
@@ -258,6 +268,7 @@ function ArchivedTranscript({ archive, onOpenMedia }: Extract<Props, { archive: 
   const palette = senderPalettes[theme.dark ? 'dark' : 'light'];
   return <View style={styles.reader}>
     {identity.sheet}
+    {identity.chips}
     <View style={styles.toolbar}>
       {searching ? <TextInput value={query} maxLength={200} onChangeText={setQuery} autoFocus
         placeholder={t('viewer.transcriptSearch')} placeholderTextColor={theme.colors.onSurfaceVariant}
@@ -316,6 +327,8 @@ function ArchiveAttachment({ output, onPress }: { output: ArchivedOutput; onPres
 const styles = StyleSheet.create({
   hit: { padding: 12, minHeight: 48 },
   reader: { flex: 1, width: '100%' }, flex: { flex: 1, minWidth: 0 },
+  identityChips: { paddingHorizontal: spacing.gap, paddingVertical: spacing.tinyGap, gap: spacing.tinyGap },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tinyGap },
   toolbar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingStart: spacing.smallGap },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: radius.button, paddingStart: 14, marginEnd: spacing.smallGap, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 8, paddingHorizontal: 8, textAlign: 'auto', writingDirection: 'auto' },

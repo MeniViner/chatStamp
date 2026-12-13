@@ -7,7 +7,7 @@ import { useAppTheme } from '../theme/useAppTheme';
 import { getMediaDateIso, getMediaSaveTime, getMediaSender, isApproximateDate, UNKNOWN_SENDER, CHAT_TRANSCRIPT_SENDER } from '../lib/mediaMetadata';
 import { formatSourceDate } from '../lib/dateEvidence';
 import { addDaysToDayKey, dayKeyAt, formatDayKey, isValidDayKey, todayDayKey } from '../lib/dateKeys';
-import { selectionFilterFor, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
+import { lastExportDayFromHistory, selectionFilterFor, withAppliedSelectionFilter } from '../lib/fileSelectionFilter';
 import { logger } from '../lib/logger';
 import { DEFAULT_OUTPUT_ROOT, displayOutputChatName, exportFolderKind, localizedOutputFolderLabels, outputChatName } from '../lib/outputOrganization';
 import { isSaveableMediaType } from '../lib/mediaUi';
@@ -22,6 +22,7 @@ import { authorizeExportDestination, captureSaveIntent, discardImport, startSavi
 import { PrimaryButton } from '../components/AppUi';
 import { ExportLayoutSheet } from '../components/ExportLayoutSheet';
 import { useSettingsStore } from '../store/settingsStore';
+import { useHistoryStore } from '../store/historyStore';
 import type { ExportLayout } from '../types/media';
 import { WizardScreen } from './WizardScreen';
 
@@ -40,6 +41,7 @@ export function FileSelectionScreen() {
   const openOverlay = usePipelineStore((state) => state.openOverlayStage);
   const settings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
+  const historyItems = useHistoryStore((state) => state.items);
   const zipName = usePipelineStore((state) => state.zipName), importSummary = usePipelineStore((state) => state.importSummary);
   const toggle = usePipelineStore((state) => state.toggleFile), setSelection = usePipelineStore((state) => state.setSelectedFiles);
   const conversation = usePipelineStore((state) => state.conversation);
@@ -49,7 +51,8 @@ export function FileSelectionScreen() {
   const chatName = outputChatName(zipName);
   const filterKey = conversation?.conversationId ?? chatName;
   const rememberedFilter = selectionFilterFor(settings.selectionFilters, filterKey);
-  const initialFrom = rememberedFilter?.from ?? '';
+  const lastExportDay = rememberedFilter?.lastExportDay ?? lastExportDayFromHistory(historyItems, chatName, timeZone);
+  const initialFrom = rememberedFilter?.from ?? lastExportDay ?? '';
   const [query, setQuery] = React.useState(''), [tab, setTab] = React.useState<Tab>('all');
   const [search, setSearch] = React.useState(false), [filters, setFilters] = React.useState(false), [discard, setDiscard] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
@@ -243,6 +246,8 @@ export function FileSelectionScreen() {
       <Text variant="titleMedium">{t('picker.dateRange')}</Text>
       <View style={styles.senderChips}>
         <Chip selected={!draftRange.from && !draftRange.to} onPress={() => setDraftRange({ from: '', to: '' })}>{t('picker.rangeAll')}</Chip>
+        {lastExportDay ? <Chip selected={isQuickRange(lastExportDay)}
+          onPress={() => setDraftRange({ from: lastExportDay, to: '' })}>{t('picker.sinceLastExport', { date: formatDayKey(lastExportDay, language) })}</Chip> : null}
         {today ? <Chip selected={isQuickRange(today)} onPress={() => setDraftRange({ from: today, to: '' })}>{t('picker.rangeToday')}</Chip> : null}
         {sevenDaysAgo ? <Chip selected={isQuickRange(sevenDaysAgo)} onPress={() => setDraftRange({ from: sevenDaysAgo, to: '' })}>{t('picker.last7Days')}</Chip> : null}
         {thirtyDaysAgo ? <Chip selected={isQuickRange(thirtyDaysAgo)} onPress={() => setDraftRange({ from: thirtyDaysAgo, to: '' })}>{t('picker.last30Days')}</Chip> : null}

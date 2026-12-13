@@ -21,12 +21,13 @@ vi.mock('react-native', async () => {
   return {
     Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View', TextInput: 'TextInput', StatusBar: 'StatusBar', FlatList,
     I18nManager: { get isRTL() { return control.rtl; } },
+    useWindowDimensions: () => ({ width: 411, height: 891, scale: 1, fontScale: 1 }),
     PanResponder: { create: (handlers: object) => ({ panHandlers: handlers }) },
     StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   };
 });
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-vi.mock('react-native-paper', () => ({ Text: 'Text', Button: 'Button', IconButton: 'IconButton', ActivityIndicator: 'ActivityIndicator', Chip: 'Chip' }));
+vi.mock('react-native-paper', () => ({ Text: 'Text', Button: 'Button', IconButton: 'IconButton', ActivityIndicator: 'ActivityIndicator', Chip: 'Chip', Surface: 'Surface', List: { Item: 'List.Item' } }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ dark: false, colors: {
   background: '#fff', surfaceVariant: '#eee', primary: '#123', primaryContainer: '#mine', onPrimaryContainer: '#onmine',
@@ -35,6 +36,10 @@ vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ dark: false, 
 vi.mock('../src/native/mediaPreviews', () => ({ awaitMediaRelease: async () => undefined, getThumbnail: vi.fn(), invalidateThumbnail: vi.fn(), openFileInOtherApp: control.external }));
 vi.mock('../src/components/MediaSelectionList', () => ({ formatSelectionBytes: (bytes: number) => `${bytes} B` }));
 vi.mock('../src/services/transcriptReader', () => ({ readTranscriptPage: control.read }));
+vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({
+  readStoreFileAsync: async () => null, writeStoreFileAtomicAsync: async () => undefined,
+  listStoreFilesAsync: async () => [], deleteStoreFileAsync: async () => undefined,
+}) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({
   t: (key: string, values?: Record<string, unknown>) => values ? `${key}|${JSON.stringify(values)}` : key,
   i18n: { get resolvedLanguage() { return control.language; }, dir: () => control.language === 'he' ? 'rtl' : 'ltr' },

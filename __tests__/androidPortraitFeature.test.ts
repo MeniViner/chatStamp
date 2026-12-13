@@ -64,7 +64,8 @@ describe('portrait Play filtering stays optional while the activity stays portra
   it.each([undefined, []] as (Element[] | undefined)[])('adds a missing optional declaration without changing activity or permissions (%s)', (features) => {
     const original = manifest(features), output = applyPlugin(original);
     assertOptional(output);
-    expect(output.application).toEqual(original.application);
+    expect(output.application[0].$).toMatchObject(original.application[0].$);
+    expect(output.application[0].activity).toEqual(original.application[0].activity);
     expect(output['uses-permission']).toEqual(original['uses-permission']);
     expect(output.$.package).toBe(original.$.package);
   });

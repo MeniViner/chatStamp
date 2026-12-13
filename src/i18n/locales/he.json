@@ -27,10 +27,6 @@
     "followDeviceZone": "אזור הזמן של המכשיר",
     "zoneSearch": "חיפוש אזור זמן",
     "noZones": "לא נמצאו אזורי זמן מתאימים",
-    "zoneInput": "אזור זמן (למשל Asia/Jerusalem)",
-    "applyZone": "החלת אזור הזמן",
-    "useDeviceZone": "שימוש באזור {{zone}} בייבואים הבאים",
-    "invalidZone": "יש להזין אזור זמן תקין, למשל Asia/Jerusalem.",
     "sourceDate": "התאריך במקור: {{date}}",
     "sender": "שולח: {{sender}}",
     "entry": "רשומה {{number}} בתמליל",
@@ -73,7 +69,6 @@
       "documents": "מסמכים",
       "contacts": "אנשי קשר"
     },
-    "rangeHint": "לבחירת רצף: לחיצה ארוכה וגרירה. אפשר גם להקיש על תיבות הבחירה ועל כותרות התאריכים.",
     "skippedEntries": "{{count}} פריטים לא נתמכים או בעלי נתיב לא בטוח הושארו מחוץ לייבוא.",
     "matchCoverage": "שויכו להודעות {{matched}} מתוך {{total}} קבצים",
     "messageCounts": "{{messages}} הודעות פוענחו · {{senders}} שולחים · {{unparsed}} רשומות לא פוענחו",
@@ -91,12 +86,11 @@
     "rangeToday": "היום",
     "last7Days": "7 הימים האחרונים",
     "last30Days": "30 הימים האחרונים",
-    "sinceLastExport": "מאז הייצוא האחרון ({{date}})",
     "activeFrom": "מסונן מתאריך {{date}}",
     "activeTo": "מסונן עד {{date}}",
     "activeRange": "מסונן בין {{from}} ל־{{to}}",
     "clearDates": "הצג הכול",
-    "filterMemoryHint": "הסינון מתאריך נשמר לשיחה הזו ומוחל אוטומטית בייצוא הבא. אפשר לנקות אותו בכל עת.",
+    "sinceLastExport": "מאז הייצוא האחרון ({{date}})",
     "from": "מתאריך (YYYY-MM-DD)",
     "to": "עד תאריך (YYYY-MM-DD)",
     "invalidDate": "יש להזין תאריכים תקינים, כשהתאריך הראשון מוקדם מהאחרון.",
@@ -132,13 +126,13 @@
     "transcriptRetry": "ניסיון נוסף",
     "transcriptEmpty": "התמליל ריק.",
     "transcriptSection": "קטע {{current}} בתמליל",
+    "transcriptMe": "מי מהם אני?",
     "transcriptPreviousSection": "הקטע הקודם",
     "transcriptNextSection": "המשך התמליל",
     "transcriptEnd": "סוף התמליל",
     "transcriptContinued": "הקטע הזה מתחיל באמצע הודעה ארוכה או קטע טקסט.",
     "transcriptSearchResult": "תוצאת החיפוש שנבחרה",
     "transcriptSearch": "חיפוש בתמליל",
-    "transcriptMe": "מי מהם אני?",
     "transcriptMatches": "תוצאות בקטע הזה: {{count}}",
     "transcriptNoMatches": "לא נמצאו תוצאות",
     "transcriptAttachment": "קובץ מצורף"
@@ -187,8 +181,6 @@
     "sharedExportName": "ייצוא WhatsApp",
     "chooseZip": "בחירת קובץ ZIP",
     "heroTitle": "שחזור תאריכי מדיה מ-WhatsApp",
-    "heroBody": "אפשר לשמור קבצים מייצוא של WhatsApp ולראות אילו תאריכי הודעות ניתן לאמת.",
-    "infoLocalBody": "הקבצים מעובדים מקומית על גבי המכשיר. ללא צורך בחשבונות משתמש, העלאה לענן או שרתי API.",
     "shareTitle": "משתפים מ־WhatsApp ישר לכאן",
     "shareBody": "אין צורך לשמור קובץ ידנית. מייצאים את השיחה מ־WhatsApp כולל מדיה ובוחרים ב־ChatStamp בחלון השיתוף.",
     "openGuide": "איך משתפים מ־WhatsApp?"
@@ -236,14 +228,9 @@
   },
   "settings": {
     "title": "הגדרות",
-    "recommended": "מומלץ",
-    "change": "שינוי",
     "historyCleared": "היסטוריית הפעולות נוקתה בהצלחה.",
     "saveLocation": "מקום השמירה הנוכחי",
-    "defaultAccurateFolder": "תיקיית ChatStamp באחסון הפנימי",
-    "defaultAccurateFolderBody": "הקבצים נשמרים אוטומטית בתיקיית ChatStamp שבתוך Download. אין צורך לאשר גישה לתיקייה.",
     "customFolder": "שמירה בתיקייה אחרת",
-    "customFolderBody": "שימוש במנהל הקבצים של אנדרואיד לבחירת יעד שמירה חלופי.",
     "chooseFolder": "שינוי תיקייה",
     "resetToDefault": "חזרה לתיקיית ברירת המחדל",
     "folderUnavailable": "בחרו תיקייה כדי לחדש את הגישה",
@@ -256,68 +243,44 @@
       "files": "קבצים מיוצאים"
     },
     "folderPickFailed": "בחירת התיקייה נכשלה.",
-    "customFolderDateAccuracy": "רמת דיוק התאריכים בתיקייה המותאמת",
     "outputOrg": "תיקיות הייצוא",
-    "outputOrgSubtitle": "הגדרת האופן שבו יאורגנו הקבצים המיוצאים בתוך תיקיית היעד.",
-    "outputOrgFooter": "סידור הקבצים חל על תיקיית ChatStamp ועל כל תיקייה שתבחרו.",
     "organizationModes": {
       "all-in-one": {
-        "title": "ריכוז בתיקייה אחת",
-        "body": "כל הקבצים המיוצאים יישמרו יחד בתיקייה אחת וללא חלוקה.",
-        "example": "ChatStamp/שיחת הדוגמה"
+        "title": "ריכוז בתיקייה אחת"
       },
       "by-type": {
-        "title": "לפי קטגוריה",
-        "body": "התמונות, הסרטונים, השמע והמסמכים יישמרו בתיקיות נפרדות.",
-        "example": "ChatStamp/שיחת הדוגמה/תמונות"
+        "title": "לפי קטגוריה"
       },
       "by-sender": {
-        "title": "לפי שולח",
-        "body": "יצירת תיקייה נפרדת לכל שולח, המרכזת את כל הקבצים ששלח.",
-        "example": "ChatStamp/שיחת הדוגמה/דנה"
+        "title": "לפי שולח"
       },
       "by-sender-and-type": {
-        "title": "לפי שולח וקטגוריה",
-        "body": "יצירת תיקייה לכל שולח, ובתוכה חלוקה פנימית לתת-תיקיות לפי סוגי המדיה.",
-        "example": "ChatStamp/שיחת הדוגמה/דנה/מדיה"
+        "title": "לפי שולח וקטגוריה"
       }
     },
     "createExportTimestampFolder": "תיקייה עם תאריך לכל ייצוא",
     "duplicateHandling": "התמודדות עם קבצים כפולים",
-    "noExportTimestampFolder": "ללא יצירת תיקיית חותמת זמן לייצוא",
     "duplicateModes": {
       "keep-both": "שמירת שני העותקים",
       "skip-existing": "דילוג על קבצים קיימים",
       "replace-existing": "החלפת קבצים קיימים (כאשר הדבר בטוח)"
     },
     "language": "שפת ממשק",
-    "languageInfo": "הטקסט משתנה אחרי שמירת הבחירה. שינוי כיוון התצוגה יוחל אחרי הפעלה מחדש של האפליקציה.",
     "languageOptions": {
       "system": "שפת המערכת (ברירת מחדל)",
       "en": "אנגלית (English)",
       "he": "עברית"
     },
     "languageBodies": {
-      "system": "האפליקציה תשתמש בשפת המערכת.",
-      "en": "הממשק יוצג באנגלית.",
-      "he": "הממשק יוצג בעברית ובכיוון ימין לשמאל."
     },
-    "languageSystemFallback": "יש להשתמש בהגדרות המערכת כדי לשנות את שפת התצוגה של האפליקציה.",
-    "languageSettingsFallbackOpened": "הגדרות השפה הפנימיות לא היו זמינות, ולכן נפתחו הגדרות המערכת הרלוונטיות.",
     "openAppLanguageSettings": "שינוי שפת האפליקציה בהגדרות Android",
     "appearance": "עיצוב ותצוגה",
     "systemDefault": "עיצוב המערכת (ברירת מחדל)",
     "light": "ערכת נושא בהירה",
     "dark": "ערכת נושא כהה",
     "dynamicColors": "שימוש בצבעים דינמיים (Material You)",
-    "dynamicColorsBody": "כאשר המכשיר תומך בכך, הצבעים יתאימו לערכת הצבעים של אנדרואיד.",
     "appearanceBodies": {
-      "system": "האפליקציה תתאים את עצמה למצב המערכת.",
-      "light": "רקע בהיר וחמים עם כרטיסים רכים.",
-      "dark": "רקע כהה וחמים עם טקסט קריא."
     },
-    "appOptions": "אפשרויות מתקדמות",
-    "welcomeTourBody": "אפשר לצפות בהדרכה שוב בכל עת.",
     "showWelcomeTourAgain": "הצגת סיור ההיכרות",
     "developerMode": "מצב מפתח",
     "developerModeToggle": "הפעלת מצב מפתח",
@@ -330,8 +293,6 @@
     "clearHistory": "מחיקת היסטוריית פעולות",
     "clearHistoryTitle": "האם לנקות את היסטוריית הייצוא?",
     "clearHistoryBody": "פעולה זו תמחק את רשומות היסטוריית הפעולות של האפליקציה. הקבצים עצמם שכבר נשמרו במכשיר לא יימחקו.",
-    "lastOutputFolder": "תיקיית הפלט האחרונה",
-    "noneYet": "טרם הוגדר",
     "versionBuild": "גרסה / בילד",
     "devBuild": "גרסת פיתוח",
     "cacheClearedBody": "קובצי הייבוא הזמניים הוסרו מזיכרון המכשיר.",
@@ -339,34 +300,26 @@
     "customFolderDateBody": "אימות התאריך תלוי בתיקייה שנבחרה.",
     "alwaysUseMessageDate": "שימוש קבוע בתאריך ההודעה",
     "alwaysUseMessageDateBody": "שימוש בתאריך מהצ׳אט או בהערכה הזמינה במקום בתאריך שבקובץ.",
-    "privacySupport": "פרטיות ותמיכה",
-    "privacySummary": "הייצוא מעובד במכשיר הזה. אין חשבון, פרסומות או העלאה לענן. שיתוף או פתיחת קובץ מעבירים אותו לאפליקציה שבחרת.",
     "privacyPolicy": "מדיניות פרטיות",
     "contactSupport": "יצירת קשר",
     "couldNotOpenLink": "לא נמצאה אפליקציה שיכולה לפתוח את הקישור.",
     "saveFailed": "לא ניתן לשמור את ההגדרה. הבחירה הקודמת נשמרה.",
     "categories": {
       "saving": {
-        "title": "שמירה",
-        "summary": "מיקום, תיקיות, תאריכים וכפילויות"
+        "title": "שמירה"
       },
       "language": {
-        "summary": "שפת האפליקציה ושפת Android"
       },
       "appearance": {
-        "summary": "ערכת נושא וצבעים"
       },
       "storage": {
-        "title": "היסטוריה ואחסון",
-        "summary": "קבצים זמניים והיסטוריית ייצוא"
+        "title": "היסטוריה ואחסון"
       },
       "help": {
-        "title": "עזרה ומידע",
-        "summary": "סיור, פרטיות, תמיכה וגרסה"
+        "title": "עזרה ומידע"
       },
       "advanced": {
-        "title": "הגדרות מפתח",
-        "summary": "אפשרויות מפתח ואבחון"
+        "title": "הגדרות מפתח"
       }
     }
   },
@@ -396,9 +349,7 @@
     "title": "איך לסדר את קובצי הייצוא?",
     "selected": "קבצים שנבחרו · {{count}}",
     "together": "הכול בתיקייה אחת",
-    "togetherBody": "כל הקבצים שנבחרו יישמרו יחד בתיקייה של הייצוא.",
     "grouped": "חלוקה לפי סוג קובץ",
-    "groupedBody": "תיווצר תיקייה לכל סוג קובץ שנבחר.",
     "chooseFolder": "בחירת תיקייה ושמירה",
     "save": "שמירת הייצוא",
     "folderSetup": "בוחרים תיקיית יעד פעם אחת, והיא תשמש לשמירות הבאות.",
@@ -410,24 +361,17 @@
     "startOverTitle": "להתחיל מחדש?",
     "startOverBody": "פעולה זו תאפס את התוצאות הנוכחיות ותחזיר אותך למסך הייבוא.",
     "startOver": "התחלה מחדש",
-    "folderPathCopied": "נתיב התיקייה הועתק ללוח.",
     "openGalleryFallback": "אפשר לחפש את התמונות והסרטונים שנשמרו בגלריה.",
     "openSavedFileFallback": "אנדרואיד לא הצליח לפתוח את הקובץ.",
-    "copyFolderPath": "העתקת נתיב התיקייה",
     "openFirstSavedItem": "פתיחת הפריט הראשון שנשמר",
     "openFolder": "פתיחת תיקיית היעד",
-    "openFolderFallbackTitle": "הפתיחה הישירה תלויה בהגדרות המכשיר",
     "folderManagerUnavailable": "מנהל הקבצים לא הצליח לפתוח את התיקייה הזו.",
-    "openFolderFallback": "אנדרואיד לא הצליח לפתוח את התיקייה ישירות. אפשר לנווט אליה באפליקציית הקבצים.",
     "shareOutputFiles": "שתף קבצים",
     "shareSheetTitle": "מה לשתף?",
-    "shareAction": "שתף",
-    "shareAll": "כל הקבצים ({{count}})",
     "shareCategory": "{{label}} ({{count}})",
     "shareFailed": "לא נמצאה אפליקציה מתאימה לביצוע השיתוף.",
     "savedWithIssues": "השמירה בוצעה (עם הערות)",
     "successTitle": "המדיה נשמרה בהצלחה.",
-    "outputFolder": "תיקיית היעד",
     "status": {
       "failed": "נכשל",
       "dateFixed": "התאריך שוחזר",
@@ -463,7 +407,6 @@
     "cleanupIncomplete": "השמירה הסתיימה. ייתכן שנותרו במכשיר קבצים זמניים מהייבוא.",
     "cleanupFailed": "לא ניתן להשלים את הניקוי. יש לנסות שוב; קבצים שנשמרו יישארו.",
     "fileAlreadySaved": "הקובץ נשמר בעבר",
-    "shareBatchHint": "אפשר לשתף עד {{limit}} קבצים בכל פעם. לחצו על הקבצים הבאים כדי להגיע לשאר. פתיחת אפליקציית שיתוף אינה אישור שהקבצים נשלחו.",
     "shareBatchRange": "קבצים {{from}}–{{to}} מתוך {{total}}",
     "sharePreviousBatch": "הקבצים הקודמים",
     "shareNextBatch": "הקבצים הבאים",
@@ -477,13 +420,10 @@
     "emptyTitle": "עדיין אין פעולות שמירה.",
     "emptyBody": "שמירות שיושלמו בהצלחה יופיעו כאן.",
     "summaryCounts": "{{saved}} נשמרו • {{failed}} נכשלו",
-    "mediaCounts": "{{photos}} תמונות • {{videos}} סרטונים • {{other}} אחרים",
-    "saveFrom": "שמירה מ־{{date}}",
     "completed": "הושלם",
     "details": "פרטים",
     "needsCheck": "נדרשת בדיקה",
     "openFolder": "פתיחת תיקייה",
-    "openFolderFallback": "מערכת ההפעלה לא הצליחה לפתוח את התיקייה ישירות. אנא היכנסו לאפליקציית הקבצים ונווטו לתיקיית היעד.",
     "shareFiles": "שיתוף קבצים",
     "shareFilesBody": "בחרו אילו מהקטגוריות השמורות ברצונכם לשתף מרשומה זו.",
     "delete": "מחיקה",
@@ -603,7 +543,6 @@
   },
   "library": {
     "title": "שיחות",
-    "import": "ייבוא שיחה מוואטסאפ",
     "search": "חיפוש שיחה",
     "lastExport": "ההודעה האחרונה שיוצאה · {{date}}",
     "emptyTitle": "השיחות שלך יופיעו כאן",
@@ -623,9 +562,6 @@
     "mediaUnavailable": "{{filename}} · לא זמין",
     "openMedia": "פתיחת {{filename}}",
     "outputUnavailable": "הקובץ הזה אינו זמין.",
-    "shareSelected": "שיתוף {{count}} קבצים",
-    "shareSelected_one": "שיתוף קובץ אחד",
-    "shareSelected_two": "שיתוף שני קבצים",
-    "shareSelected_other": "שיתוף {{count}} קבצים"
+    "shareSelected": "שיתוף {{count}} קבצים"
   }
 }

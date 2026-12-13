@@ -62,7 +62,7 @@ export function ShareOutputSheet({ visible, results, onDismiss, onError, preferV
         }}>{t('results.shareCategory', { label: t(`media.plural.${type}`),
           count: results.filter((row) => row.ok && row.mediaType === type).length })}</Chip>)}
     </View>
-    {batches > 1 ? <View style={styles.pager}>
+    {files.length ? <View style={styles.pager}>
       <IconButton icon="chevron-up" disabled={busy || currentBatch === 0} accessibilityLabel={t('results.sharePreviousBatch')}
         onPress={() => setBatch(currentBatch - 1)} />
       <Text style={textStyles.start}>{t('results.shareBatchRange', { from: from + 1, to: from + current.length, total: files.length })}</Text>

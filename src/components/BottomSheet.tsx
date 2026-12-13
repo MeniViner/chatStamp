@@ -36,6 +36,8 @@ export function PremiumBottomSheet({
   const maximumHeight = Math.max(1, height - insets.top - spacing.smallGap);
   const bottomInset = getBottomSheetBottomPadding(insets.bottom, spacing.compactInner);
 
+  if (!visible) return null;
+
   return (
     <Modal
       visible={visible}
@@ -72,7 +74,7 @@ export function PremiumBottomSheet({
                   </Text>
                 ) : null}
               </View>
-              <IconButton icon="close" onPress={onDismiss} accessibilityLabel={t('common.close')} />
+              <IconButton icon="close" style={styles.touchTarget} onPress={onDismiss} accessibilityLabel={t('common.close')} />
             </View>
             <View style={styles.bodyWrap}>
               {scrollable ? (
@@ -165,6 +167,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     letterSpacing: 0
   },
+  touchTarget: { width: 48, height: 48, margin: 0 },
   scrollContent: {
     gap: spacing.gap,
     paddingBottom: spacing.section

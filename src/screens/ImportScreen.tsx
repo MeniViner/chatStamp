@@ -28,7 +28,11 @@ export function ImportScreen({ onOpenWhatsAppGuide, onConversation }: {
       <Appbar.Action icon="history" accessibilityLabel={t('history.title')} onPress={() => openOverlay('history')} />
       <Appbar.Action icon="cog-outline" accessibilityLabel={t('settings.title')} onPress={() => openOverlay('settings')} />
     </>}
-    footer={<PrimaryButton icon="folder-zip-outline" onPress={() => { void chooseZip(); }}>{t('library.import')}</PrimaryButton>}>
+    footer={<PrimaryButton icon="folder-zip-outline" onPress={() => { void chooseZip(); }}>{t('import.chooseZip')}</PrimaryButton>}>
+    <NavigationItem icon="share-variant-outline" title={t('import.shareTitle')} description={t('import.shareBody')} onPress={onOpenWhatsAppGuide} />
+    <NavigationItem icon="help-circle-outline" title={t('import.openGuide')} onPress={onOpenWhatsAppGuide} />
+    <NavigationItem icon="history" title={t('history.title')} description={t('history.subtitle')} onPress={() => openOverlay('history')} />
+    <NavigationItem icon="cog-outline" title={t('settings.title')} onPress={() => openOverlay('settings')} />
     {items.length >= 4 ? <Searchbar value={query} onChangeText={setQuery} placeholder={t('library.search')}
       accessibilityLabel={t('library.search')} style={styles.search} /> : null}
     <FlatList data={filtered} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled"
