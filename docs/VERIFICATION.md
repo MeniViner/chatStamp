@@ -1679,3 +1679,11 @@ Focused acceptance verification passed **211 Vitest tests**. TypeScript and ESLi
 The full repository Vitest run is not green yet. It reports stale tests that still mock the removed folder fallback, old locale reachability expectations, direct-share mocks without the new local-store bridge, and nested `.claude/worktrees` duplicate suites. Those are separate from the passing 211-test acceptance run and require test-suite cleanup before claiming a clean repository-wide smoke cycle.
 
 **UNVERIFIED:** connected Android instrumentation for code 22, real-export save and cache cleanup, Gallery embedded/indexed dates and order, physical handset RTL and accessibility walkthrough, Play upload/track readback for code 22, Play review/tester visibility, and actual 16 KiB execution.
+
+## 2026-12-13 — 0.2.8 final verification and distribution
+
+After `npm ci`, the repository smoke passed: TypeScript, **754 Vitest tests in 67 files**, and ESLint (one existing hooks warning). Clean Expo prebuild and `:app:assembleDebug` passed. The signed production AAB `android/app/build/outputs/bundle/release/app-release.aab` is 0.2.8/code 22 for `com.menis10tec.chatstamp`, SHA-256 `a4d16a90c054b444617d4763d3d56b06c15b9a8c1bd32a532c85dcce614fdc25`. `verify-release.py` returned **PASS** for identity, min/target SDK, intended permissions, backup policy, optional portrait feature, bundle validity, native alignment and the existing upload certificate. The release artifact and report are in `dist/play/release-0.2.8-22/` and `dist/play/chatstamp-0.2.8-evidence/release-verification/`.
+
+The Android Publisher API uploaded and committed code 22 to **Internal testing** and **Alpha**. A fresh read-only track readback reports 0.2.8 (22), status `completed`, on both tracks. The native Gradle runner executed 82 connected tests; one emulator language-integration test failed, so connected instrumentation is not claimed as green.
+
+**UNVERIFIED:** real WhatsApp export/save/cache cleanup, Gallery embedded/indexed dates and order, physical-handset RTL/accessibility, tester eligibility, Play review/availability and actual 16 KiB device execution.

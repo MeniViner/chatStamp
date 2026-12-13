@@ -1735,3 +1735,9 @@ Focused host verification passed **211 Vitest tests** across archive, store, imp
 The curated before/after evidence is in `dist/play/chatstamp-0.2.8-evidence/` and remains below 10 MB. The full legacy Vitest command still reports failures in stale UI mocks, locale-consumer expectations and direct-share test fixtures that predate the new native archive bridge. Those failures are recorded as unresolved test-suite maintenance, while the focused acceptance suites pass.
 
 **UNVERIFIED:** physical handset interaction, real WhatsApp export and Gallery order, connected instrumentation for this exact diff, Play upload/readback for code 22, Play review or tester visibility, and actual 16 KiB device execution.
+
+## 2026-12-13 — 0.2.8 final smoke and Play upload
+
+The final repository smoke passed from `npm ci`: TypeScript, 67 Vitest files / 754 tests, and ESLint (one existing hooks warning). Clean Expo prebuild passed. The signed production AAB built as `com.menis10tec.chatstamp` 0.2.8/code 22 with SHA-256 `a4d16a90c054b444617d4763d3d56b06c15b9a8c1bd32a532c85dcce614fdc25`; `verify-release.py` returned PASS for identity, SDKs, permissions, backup policy, orientation, bundle validity, alignment and the existing upload certificate.
+
+The Android Publisher API committed this exact code 22 to **Internal testing** and **Alpha** with the bilingual release notes. A fresh readback reports 0.2.8 (22), `completed`, on both tracks. The connected native runner executed 82 tests and had one emulator language-integration failure; the task is recorded as failed. Real-export, Gallery, physical-handset, tester-eligibility and Play-review checks remain separate and unverified.
