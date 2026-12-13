@@ -4,14 +4,14 @@ plugins {
 }
 
 group = 'com.chatstamp'
-version = '0.2.3'
+version = '0.2.9'
 
 android {
   namespace "com.chatstamp.nativebridge"
   defaultConfig {
     consumerProguardFiles 'consumer-rules.pro'
-    versionCode 17
-    versionName "0.2.3"
+    versionCode 23
+    versionName "0.2.9"
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
   }
 }

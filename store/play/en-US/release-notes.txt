@@ -1,3 +1,1 @@
-The approved chatStamp logo now also appears on the installed app icon.
-Updated Android adaptive, round and monochrome icons.
-Direct WhatsApp sharing and the six-step guide remain available.
+Find conversations on Home, even if you skipped saving files. Search messages and choose your name from the toolbar. Photos, videos, voice notes and documents open from their saved locations without a second permanent copy. ChatStamp also restores older conversations when their saved transcripts are readable.

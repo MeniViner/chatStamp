@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { MediaViewer, type SharedMediaAudio } from '../src/components/MediaViewer';
 import type { MediaCellItem } from '../src/components/MediaSelectionList';
 import { VideoLeaseController } from '../src/lib/videoLease';
+import * as conversationStore from '../src/store/conversationStore';
+import type { ArchivedConversation } from '../src/lib/conversationArchive';
 import { TranscriptReader } from '../src/components/TranscriptReader';
 import type { TranscriptPage } from '../src/services/transcriptReader';
 
@@ -21,12 +23,13 @@ vi.mock('react-native', async () => {
   return {
     Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View', TextInput: 'TextInput', StatusBar: 'StatusBar', FlatList,
     I18nManager: { get isRTL() { return control.rtl; } },
+    useWindowDimensions: () => ({ width: 411, height: 891, scale: 1, fontScale: 1 }),
     PanResponder: { create: (handlers: object) => ({ panHandlers: handlers }) },
     StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   };
 });
 vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-vi.mock('react-native-paper', () => ({ Text: 'Text', Button: 'Button', IconButton: 'IconButton', ActivityIndicator: 'ActivityIndicator', Chip: 'Chip' }));
+vi.mock('react-native-paper', () => ({ Text: 'Text', Button: 'Button', IconButton: 'IconButton', ActivityIndicator: 'ActivityIndicator', Chip: 'Chip', Surface: 'Surface', List: { Item: 'List.Item' }, RadioButton: 'RadioButton' }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ dark: false, colors: {
   background: '#fff', surfaceVariant: '#eee', primary: '#123', primaryContainer: '#mine', onPrimaryContainer: '#onmine',
@@ -35,6 +38,10 @@ vi.mock('../src/theme/useAppTheme', () => ({ useAppTheme: () => ({ dark: false, 
 vi.mock('../src/native/mediaPreviews', () => ({ awaitMediaRelease: async () => undefined, getThumbnail: vi.fn(), invalidateThumbnail: vi.fn(), openFileInOtherApp: control.external }));
 vi.mock('../src/components/MediaSelectionList', () => ({ formatSelectionBytes: (bytes: number) => `${bytes} B` }));
 vi.mock('../src/services/transcriptReader', () => ({ readTranscriptPage: control.read }));
+vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({
+  readStoreFileAsync: async () => null, writeStoreFileAtomicAsync: async () => undefined,
+  listStoreFilesAsync: async () => [], deleteStoreFileAsync: async () => undefined,
+}) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({
   t: (key: string, values?: Record<string, unknown>) => values ? `${key}|${JSON.stringify(values)}` : key,
   i18n: { get resolvedLanguage() { return control.language; }, dir: () => control.language === 'he' ? 'rtl' : 'ltr' },
@@ -264,6 +271,14 @@ describe('owner UX14 actual bounded transcript reader and document distinction',
   });
 });
 
+const identity = (renderer: ReactTestRenderer) => renderer.root.findAllByType(host('IconButton'))
+  .find(node => node.props.accessibilityLabel === 'library.identity')!;
+async function selectIdentity(renderer: ReactTestRenderer, sender: string) {
+  await press(identity(renderer));
+  await press(renderer.root.findAllByType(host('Pressable')).find(node => node.props.accessibilityLabel === sender)!);
+  expect(renderer.root.findAllByType(host('Pressable')).filter(node => node.props.accessibilityRole === 'radio')).toHaveLength(0);
+}
+
 const chat = [
   '26.2.2019, 10:00 - Messages and calls are end-to-end encrypted.',
   '26.2.2019, 10:01 - דנה: מי מביא פיצה?',
@@ -308,7 +323,7 @@ describe('owner UX14 transcript bubbles, "me" choice and in-section search', () 
     for (const bubble of bubbleNodes(ui.renderer)) {
       expect(bubble.findAll((node) => node !== bubble && node.props.accessible === true)).toHaveLength(0);
     }
-    await press(ui.renderer.root.findAllByType(host('Chip')).find((node) => node.props.children === 'אבא')!);
+    await selectIdentity(ui.renderer, 'אבא');
     const rows = bubbles(ui.renderer);
     expect(rows.filter((row) => row.mine).some((row) => row.texts.includes('אבא'))).toBe(false);
     expect(bubbleLabels(ui.renderer)).toEqual(expected);
@@ -327,24 +342,72 @@ describe('owner UX14 transcript bubbles, "me" choice and in-section search', () 
     expect(captionIndex).toBeGreaterThan(attachmentIndex);
   });
 
-  it('moves only the chosen sender\'s bubbles to the "me" side and toggles back', async () => {
+  it('retains archived identity on write failure and permits a retry', async () => {
+    const archive: ArchivedConversation = {
+      id: 'sample', name: 'Trip', version: 1, updatedAt: '2026-01-10', transcriptDigests: [], nextMessage: 3,
+      self: 'Noa', saved: {}, messages: ['Noa', 'Dana'].map(sender => ({
+        attachments: [], entry: { kind: 'message', key: sender, sender, time: '12:20', body: 'hello', omitted: false, startsRun: true }
+      }))
+    };
+    const confirm = vi.spyOn(conversationStore, 'confirmSelf').mockRejectedValueOnce(new Error('write')).mockResolvedValue(undefined);
+    try {
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = TestRenderer.create(React.createElement(TranscriptReader, { archive, onOpenMedia: vi.fn() }));
+        renderers.push(renderer);
+      });
+      expect(renderer.root.findAllByType(host('Chip'))).toHaveLength(0);
+      expect(renderer.root.findAllByType(host('Modal'))).toHaveLength(0);
+      expect(bubbles(renderer).map(row => row.mine)).toEqual([true, false]);
+      await press(identity(renderer));
+      const dana = () => renderer.root.findAllByType(host('Pressable')).find(node => node.props.accessibilityLabel === 'Dana')!;
+      await press(dana());
+      expect(confirm).toHaveBeenCalledWith('sample', 'Dana');
+      expect(textNodes(renderer)).toContain('library.identityError');
+      expect(bubbles(renderer).map(row => row.mine)).toEqual([true, false]);
+      await press(dana());
+      expect(renderer.root.findAllByType(host('Modal'))).toHaveLength(0);
+      expect(bubbles(renderer).map(row => row.mine)).toEqual([false, true]);
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it.each([2, 7, 100])('keeps %i participants out of the viewport until asked', async count => {
+    const text = Array.from({ length: count }, (_, i) => '26.2.2019, 10:00 - Person ' + i + ': hello').join('\n');
+    control.read.mockResolvedValue({ text, offset: 0, nextOffset: null, totalBytes: text.length });
     const ui = await mountReader();
-    expect(textNodes(ui.renderer)).toContain('viewer.transcriptMe');
-    const chip = (name: string) => ui.renderer.root.findAllByType(host('Chip')).find((node) => node.props.children === name)!;
-    expect(ui.renderer.root.findAllByType(host('Chip')).map((node) => node.props.children).sort()).toEqual(['Gil', 'אבא', 'דנה'].sort());
-    await press(chip('אבא'));
-    expect(chip('אבא').props.selected).toBe(true); expect(chip('דנה').props.selected).toBe(false);
+    expect(ui.renderer.root.findAllByType(host('Chip'))).toHaveLength(0);
+    expect(ui.renderer.root.findAllByType(host('Modal'))).toHaveLength(0);
+    await press(identity(ui.renderer));
+    const participants = () => ui.renderer.root.findAllByType(host('Pressable')).filter(node => node.props.accessibilityRole === 'radio');
+    expect(participants()).toHaveLength(count);
+    if (count === 100) {
+      await act(async () => ui.renderer.root.findByType(host('TextInput')).props.onChangeText('person 99'));
+      expect(participants().map(node => node.props.accessibilityLabel)).toEqual(['Person 99']);
+    }
+  });
+
+  it('changes alignment only after explicit identity selection', async () => {
+    const ui = await mountReader();
+    expect(textNodes(ui.renderer)).not.toContain('viewer.transcriptMe');
+    expect(ui.renderer.root.findAllByType(host('Chip'))).toHaveLength(0);
+    expect(ui.renderer.root.findAllByType(host('Pressable')).filter(node => node.props.accessibilityRole === 'radio')).toHaveLength(0);
+    expect(identity(ui.renderer).props.icon).toBe('account-question-outline');
+    await selectIdentity(ui.renderer, 'אבא');
+    expect(identity(ui.renderer).props.icon).toBe('account-check-outline');
     const rows = bubbles(ui.renderer);
     expect(rows.map((row) => row.mine)).toEqual([false, false, true, true, false]);
     expect(rows.filter((row) => row.mine).some((row) => row.texts.includes('אבא'))).toBe(false);
-    await press(chip('דנה'));
+    await selectIdentity(ui.renderer, 'דנה');
     expect(bubbles(ui.renderer).map((row) => row.mine)).toEqual([true, true, false, false, false]);
-    await press(chip('דנה'));
-    expect(bubbles(ui.renderer).every((row) => !row.mine)).toBe(true);
+    await press(identity(ui.renderer));
+    await act(async () => ui.renderer.root.findByType(host('Modal')).props.onRequestClose());
+    expect(bubbles(ui.renderer).map((row) => row.mine)).toEqual([true, true, false, false, false]);
     expect(control.read).toHaveBeenCalledOnce();
   });
 
-  it('offers no "me" choice when the section has a single sender', async () => {
+  it('shows no permanent participant controls when the section has a single sender', async () => {
     control.read.mockResolvedValue({ text: '26.2.2019, 10:01 - דנה: אחת\n26.2.2019, 10:02 - דנה: שתיים', offset: 0, nextOffset: null, totalBytes: 60 });
     const ui = await mountReader();
     expect(ui.renderer.root.findAllByType(host('Chip'))).toHaveLength(0);

@@ -70,7 +70,10 @@ export default function App() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active' && useSettingsStore.getState().loaded) {
         void syncI18nLanguage(useSettingsStore.getState().settings.languagePreference)
-          .then((required) => useLanguageRestartStore.getState().setRequired(required))
+          .then((required) => {
+            const restart = useLanguageRestartStore.getState();
+            restart.setRequired(required, required && !restart.required);
+          })
           .catch((error: unknown) => logger.warn('Language sync failed', error));
       }
     });

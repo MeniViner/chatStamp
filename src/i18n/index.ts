@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import { getLocales } from 'expo-localization';
 import { I18nManager } from 'react-native';
 import type { AppLanguagePreference } from '../types/media';
+import { getPlatformAppLanguage } from '../native/appLanguage';
+import { useLanguageRestartStore } from '../store/languageRestartStore';
 
 import en from './locales/en.json';
 import he from './locales/he.json';
@@ -43,7 +45,9 @@ export function resolveAppLanguage(preference: AppLanguagePreference = 'system')
 /** Call after the preference commits. True means this runtime still needs a restart. */
 export function syncI18nLanguage(preference: AppLanguagePreference = 'system'): Promise<boolean> {
   const synchronize = async () => {
-    const language = resolveAppLanguage(preference);
+    const platform = await getPlatformAppLanguage();
+    useLanguageRestartStore.getState().setPlatformPreference(platform?.preference ?? null);
+    const language = platform?.language ?? resolveAppLanguage(preference);
     const desiredRtl = language === 'he';
     I18nManager.allowRTL(desiredRtl);
     I18nManager.forceRTL(desiredRtl);

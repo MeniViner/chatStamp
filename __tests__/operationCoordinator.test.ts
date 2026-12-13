@@ -23,10 +23,14 @@ const mocks = vi.hoisted(() => {
       getOperationSnapshotAsync: vi.fn(),
       cleanupStaleJobsAsync: vi.fn(),
       releaseImportAsync: vi.fn(),
-      releaseSourceAsync: vi.fn()
+      releaseSourceAsync: vi.fn(),
+      canReadSourceAsync: vi.fn(),
+      hasOutputFolderAccessAsync: vi.fn(),
+      openOutputFolderPickerAsync: vi.fn()
     },
     importZip: vi.fn(), clearWorkingDirectory: vi.fn(), runSave: vi.fn(), summarizeSave: vi.fn(),
     addHistory: vi.fn(), createHistory: vi.fn(), updateSettings: vi.fn(), pick: vi.fn(), requestPermission: vi.fn(),
+    archiveImport: vi.fn(), prepareConversationExport: vi.fn(), persistConversationExport: vi.fn(), forgetConversationExport: vi.fn(),
     settings: {} as AppSettings, translate: vi.fn(),
     platform: { OS: 'android', Version: 33 as number }
   };
@@ -53,6 +57,10 @@ vi.mock('../src/store/historyStore', () => ({
 }));
 vi.mock('../src/store/settingsStore', () => ({
   useSettingsStore: { getState: () => ({ settings: mocks.settings, updateSettings: mocks.updateSettings }) }
+}));
+vi.mock('../src/store/conversationStore', () => ({
+  archiveImport: mocks.archiveImport, prepareConversationExport: mocks.prepareConversationExport,
+  persistConversationExport: mocks.persistConversationExport, forgetConversationExport: mocks.forgetConversationExport
 }));
 vi.mock('../src/i18n', () => ({ default: { t: mocks.translate } }));
 vi.mock('../src/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -106,6 +114,9 @@ describe('pipeline runtime share and foreground-service coordination', () => {
     mocks.native.cleanupStaleJobsAsync.mockReset().mockResolvedValue(undefined);
     mocks.native.releaseImportAsync.mockReset().mockResolvedValue(undefined);
     mocks.native.releaseSourceAsync.mockReset().mockResolvedValue(undefined);
+    mocks.native.canReadSourceAsync.mockReset().mockResolvedValue(true);
+    mocks.native.hasOutputFolderAccessAsync.mockReset().mockResolvedValue(false);
+    mocks.native.openOutputFolderPickerAsync.mockReset().mockResolvedValue(null);
     mocks.importZip.mockReset().mockImplementation(async (params: ImportWhatsAppZipParams) => imported({
       operationId: params.operationId, workingDirectory: `file:///cache/chatstamp/${params.operationId}/`
     }));
@@ -114,6 +125,10 @@ describe('pipeline runtime share and foreground-service coordination', () => {
     mocks.summarizeSave.mockReset().mockResolvedValue(completion);
     mocks.addHistory.mockReset().mockResolvedValue(undefined);
     mocks.updateSettings.mockReset().mockResolvedValue(undefined);
+    mocks.archiveImport.mockReset().mockResolvedValue(undefined);
+    mocks.prepareConversationExport.mockReset().mockResolvedValue(undefined);
+    mocks.persistConversationExport.mockReset().mockResolvedValue(undefined);
+    mocks.forgetConversationExport.mockReset().mockResolvedValue(undefined);
     mocks.settings = structuredClone(defaultSettings);
     mocks.translate.mockReset().mockImplementation((key: string) => key);
     mocks.createHistory.mockReset().mockReturnValue({ id: 'a'.repeat(64) });
@@ -570,5 +585,92 @@ describe('pipeline runtime share and foreground-service coordination', () => {
     expect(mocks.requestPermission).toHaveBeenCalledOnce();
     saving.resolve(completion); await Promise.all([first, second]);
     expect(mocks.addHistory).toHaveBeenCalledOnce(); expect(mocks.native.acknowledgeOperationAsync).toHaveBeenCalledOnce();
+  });
+
+  it('persists the conversation, shares its ledger-backed state with selection, and stages every export before native saving', async () => {
+    const conversationImport = { name: 'A', importedAt: '2025-01-02T10:00:00.000Z', messages: [], extraFiles: [] };
+    const conversation = { conversationId: 'conversation-A', entries: { 'photo-entry': 'm-1:a:0' }, previouslySavedIds: [] };
+    mocks.importZip.mockResolvedValueOnce(imported({ conversationImport }));
+    mocks.archiveImport.mockResolvedValueOnce(conversation);
+    mocks.persistConversationExport.mockResolvedValueOnce(conversation.conversationId);
+    await coordinator.beginImport('content://provider/A.zip', 'A.zip');
+    expect(mocks.archiveImport).toHaveBeenCalledExactlyOnceWith(conversationImport, undefined, expect.any(Function));
+    expect(store.getState().conversation).toEqual(conversation);
+
+    await coordinator.startSaving();
+    const operationId = (mocks.runSave.mock.lastCall?.[0] as RunSavePipelineParams).operationId;
+    expect(mocks.prepareConversationExport).toHaveBeenCalledExactlyOnceWith(operationId, conversation);
+    expect(mocks.prepareConversationExport).toHaveBeenCalledBefore(mocks.runSave);
+    expect(mocks.persistConversationExport).toHaveBeenCalledExactlyOnceWith(operationId, completion);
+    expect(mocks.persistConversationExport).toHaveBeenCalledBefore(mocks.native.acknowledgeOperationAsync);
+    expect(mocks.createHistory).toHaveBeenCalledWith(expect.objectContaining({ conversationId: conversation.conversationId }));
+    expect(mocks.forgetConversationExport).toHaveBeenCalledExactlyOnceWith(operationId);
+    expect(mocks.native.acknowledgeOperationAsync).toHaveBeenCalledBefore(mocks.forgetConversationExport);
+    expect(mocks.updateSettings).not.toHaveBeenCalledWith(expect.objectContaining({ selectionFilters: expect.anything() }));
+  });
+
+  it('keeps receipts for a partial save and leaves the chosen date filter intact', async () => {
+    const partial = { ...completion, failed: 1 };
+    mocks.settings = { ...structuredClone(defaultSettings), selectionFilters: {
+      A: { from: '2025-01-01', newest: true, updatedAtIso: '2025-01-01T10:00:00.000Z' }
+    } };
+    mocks.runSave.mockResolvedValueOnce(partial);
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' });
+    store.getState().setImportResult(imported());
+    await coordinator.startSaving();
+    expect(mocks.persistConversationExport).toHaveBeenCalledWith(expect.any(String), partial);
+    expect(mocks.updateSettings).not.toHaveBeenCalledWith(expect.objectContaining({ selectionFilters: expect.anything() }));
+    expect(mocks.settings.selectionFilters.A.from).toBe('2025-01-01');
+  });
+
+  it('keeps native save and history untouched when the operation ledger cannot be staged', async () => {
+    mocks.prepareConversationExport.mockRejectedValueOnce(new Error('NO_SPACE'));
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' });
+    store.getState().setImportResult(imported());
+    await coordinator.startSaving();
+    expect(mocks.runSave).not.toHaveBeenCalled();
+    expect(mocks.persistConversationExport).not.toHaveBeenCalled();
+    expect(mocks.addHistory).not.toHaveBeenCalled();
+  });
+
+  it('saves to the automatic ChatStamp folder without a picker when no legacy folder grant exists', async () => {
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' }); store.getState().setImportResult(imported());
+    const intent = coordinator.captureSaveIntent(); expect(intent).not.toBeNull();
+    const authorized = await coordinator.authorizeExportDestination(intent!);
+    expect(authorized).toBe(intent);
+    expect(mocks.native.hasOutputFolderAccessAsync).not.toHaveBeenCalled();
+    expect(mocks.native.openOutputFolderPickerAsync).not.toHaveBeenCalled();
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('ignores a legacy default folder grant and never opens a picker for the automatic folder', async () => {
+    mocks.settings = {
+      ...structuredClone(defaultSettings),
+      defaultFolder: { treeUri: 'content://tree/legacy-chatStamp', displayName: 'chatStamp', persistedPermission: true }
+    };
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' }); store.getState().setImportResult(imported());
+    const intent = coordinator.captureSaveIntent(); expect(intent).not.toBeNull();
+    expect(await coordinator.authorizeExportDestination(intent!)).toBe(intent);
+    expect(mocks.native.hasOutputFolderAccessAsync).not.toHaveBeenCalled();
+    expect(mocks.native.openOutputFolderPickerAsync).not.toHaveBeenCalled();
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('asks for a custom folder only once and reuses its persisted grant', async () => {
+    const custom = { ...structuredClone(defaultSettings), saveDestinationMode: 'custom-folder' as const, useDefaultFolder: false };
+    mocks.settings = custom;
+    store.getState().setZip({ uri: 'content://provider/A.zip', name: 'A.zip' }); store.getState().setImportResult(imported());
+    const customIntent = coordinator.captureSaveIntent(); expect(customIntent).not.toBeNull();
+    mocks.native.openOutputFolderPickerAsync.mockResolvedValueOnce({ treeUri: 'content://tree/Custom', displayName: 'Custom', persistedPermission: true });
+    const authorized = await coordinator.authorizeExportDestination(customIntent!);
+    expect(mocks.native.openOutputFolderPickerAsync).toHaveBeenCalledExactlyOnceWith(false);
+    expect(mocks.updateSettings).toHaveBeenCalledWith({ customFolder: expect.objectContaining({ treeUri: 'content://tree/Custom' }), customFolderTimestampSupport: null });
+    expect(authorized?.policy.settings.customFolder).toMatchObject({ treeUri: 'content://tree/Custom' });
+
+    mocks.native.hasOutputFolderAccessAsync.mockResolvedValueOnce(true);
+    mocks.settings = authorized!.policy.settings;
+    const reuse = coordinator.captureSaveIntent(); expect(reuse).not.toBeNull();
+    expect(await coordinator.authorizeExportDestination(reuse!)).toBe(reuse);
+    expect(mocks.native.openOutputFolderPickerAsync).toHaveBeenCalledOnce();
   });
 });

@@ -4,6 +4,7 @@ import type { AppSettings } from '../src/types/media';
 import { defaultSettings } from '../src/store/settingsLogic';
 
 const control = vi.hoisted(() => ({
+  write: vi.fn(),
   listeners: new Map<string, Set<(value: unknown) => void>>(), appListeners: new Set<(value: string) => void>(),
   consume: vi.fn(), snapshot: vi.fn(), extract: vi.fn(), cancel: vi.fn(), acknowledge: vi.fn(), cleanup: vi.fn(),
   releaseSource: vi.fn(), releaseImport: vi.fn(), read: vi.fn(), copy: vi.fn(), mkdir: vi.fn(), picker: vi.fn(), permission: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule
     const entries = control.listeners.get(name) ?? new Set<(value: unknown) => void>();
     entries.add(callback); control.listeners.set(name, entries); return { remove: () => entries.delete(callback) };
   },
+  listStoreFilesAsync: async () => [], readStoreFileAsync: async () => null, writeStoreFileAtomicAsync: control.write,
   consumePendingSharedZipAsync: control.consume, getOperationSnapshotAsync: control.snapshot,
   extractSupportedZipEntriesAsync: control.extract, cancelOperationAsync: control.cancel,
   acknowledgeOperationAsync: control.acknowledge, cleanupStaleJobsAsync: control.cleanup,
@@ -83,6 +85,15 @@ describe('WhatsApp direct-share actual JS import boundary', () => {
     expect(control.read.mock.calls[0][0]).toMatch(/^file:\/\/\/cache\/chatstamp\/.+\/extracted\/_chat\.txt$/);
     expect(control.copy).not.toHaveBeenCalled(); expect(control.picker).not.toHaveBeenCalled(); expect(control.permission).not.toHaveBeenCalled();
   }
+
+  it('reports archive write failures and releases the import', async () => {
+    control.write.mockRejectedValueOnce(new Error('No space'));
+    control.consume.mockResolvedValueOnce({ received: true, id: 'whatsapp-fail', sourceUri: directUri,
+      filename: 'Synthetic.zip', mimeType: 'application/zip', sourceAction: 'android.intent.action.SEND' });
+    await attach();
+    await vi.waitFor(() => expect(store.getState().stage).toBe('error'));
+    expect(control.releaseImport).toHaveBeenCalledOnce();
+  });
 
   it.each(['cold', 'warm'] as const)('imports a %s native share lease without saving a ZIP or invoking the picker', async (launch) => {
     const delivery: NativeSharedZipResult = { received: true, id: `whatsapp-${launch}`, sourceUri: directUri,

@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import type { DatePrecision, DateSource, DuplicateHandlingMode, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
+import type { DatePrecision, DateSource, DuplicateHandlingMode, ExportLayout, MediaType, OutputOrganizationMode, PickedFolderResult, SaveFileResult } from '../types/media';
 import type { OperationProgress } from '../lib/operationProgress';
 import type { PipelineErrorCode } from '../lib/pipelineErrors';
 import type { OutputFolderLabels } from '../lib/outputOrganization';
@@ -10,6 +10,7 @@ type NativeExtractedMediaFile = {
   sourcePath: string;
   modificationTime?: string | null;
   sizeBytes: number;
+  contentDigest?: string;
 };
 
 export type NativeTranscriptCandidate = {
@@ -19,6 +20,7 @@ export type NativeTranscriptCandidate = {
   sample: string;
   modificationTime?: string | null;
   sizeBytes: number;
+  contentDigest?: string;
 };
 
 export type NativeZipExtractionResult = {
@@ -64,7 +66,7 @@ export type ScopedSaveOptions = {
   treeUri?: string;
   duplicateHandling: DuplicateHandlingMode;
   timestampFolder: boolean;
-  organizationMode: OutputOrganizationMode;
+  organizationMode: OutputOrganizationMode | ExportLayout;
   alwaysUseMessageDate: boolean;
   folderLabels?: OutputFolderLabels;
   chatFolderName?: string;
@@ -78,6 +80,7 @@ type NativeSavedMediaFileResult = Omit<SaveFileResult, 'dateCorrectionVerified' 
 
 export type NativeSaveMediaResult = {
   mode: 'scoped-media-store' | 'saf-custom-folder';
+  folderTreeUri?: string | null;
   results: NativeSavedMediaFileResult[];
 };
 
@@ -131,18 +134,25 @@ type ChatStampNativeModule = {
   cancelOperationAsync: (operationId: string) => Promise<void>;
   acknowledgeOperationAsync: (operationId: string) => Promise<void>;
   getOperationSnapshotAsync: () => Promise<OperationSnapshot | null>;
+  probeArchiveMediaAsync: (uri: string) => Promise<import('../lib/archiveMedia').MediaProbe>;
   canReadSourceAsync: (sourceUri: string) => Promise<boolean>;
   releaseImportAsync: (operationId: string, workingDirectory: string, sourceUri: string) => Promise<void>;
   releaseSourceAsync: (sourceUri: string) => Promise<void>;
   cleanupStaleJobsAsync: () => Promise<void>;
+  readSavedTranscriptAsync: (uri: string) => Promise<{ text: string; digest: string } | null>;
   readStoreFileAsync: (name: string) => Promise<string | null>;
   writeStoreFileAtomicAsync: (name: string, contents: string) => Promise<void>;
   listStoreFilesAsync: (prefix: string) => Promise<string[]>;
   deleteStoreFileAsync: (name: string) => Promise<void>;
+  getIanaTimeZonesAsync: () => Promise<string[]>;
+  getAppLocaleStateAsync: () => Promise<import('./appLanguage').PlatformAppLanguage | null>;
+  setAppLocalePreferenceAsync: (preference: string) => Promise<void>;
+  openAppLocaleSettingsAsync: () => Promise<boolean>;
   addListener(event: 'onImportProgress' | 'onSaveProgress', listener: (progress: OperationProgress) => void): { remove: () => void };
   addListener(event: 'onSharedZip', listener: () => void): { remove: () => void };
   saveMediaAsync: (items: NativeSaveMediaItem[], options: ScopedSaveOptions) => Promise<NativeSaveMediaResult>;
-  openOutputFolderPickerAsync: () => Promise<PickedFolderResult | null>;
+  openOutputFolderPickerAsync: (chatStampRoot: boolean) => Promise<PickedFolderResult | null>;
+  hasOutputFolderAccessAsync: (treeUri: string) => Promise<boolean>;
   openFolderTargetAsync: (target: {
     treeUri?: string | null;
     documentUri?: string | null;

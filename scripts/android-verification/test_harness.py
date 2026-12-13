@@ -65,7 +65,7 @@ class GalleryAssertionsTest(unittest.TestCase):
 
     def test_rejects_the_wrong_destination(self):
         wrong = copy.deepcopy(self.inventory)
-        wrong[0]["relative_path"] = qa.GALLERY_FOLDER.replace("Pictures/", "Movies/")
+        wrong[0]["relative_path"] = f"Music/{qa.GALLERY_FOLDER.split('/', 1)[1]}"
         with self.assertRaises(ValueError):
             media.assert_gallery_five(self.saved, wrong)
 

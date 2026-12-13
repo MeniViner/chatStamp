@@ -23,6 +23,17 @@ describe('scoped output organization', () => {
 
   const hebrewLabels = () => localizedOutputFolderLabels((key) => he.outputFolders[key.slice('outputFolders.'.length) as keyof typeof he.outputFolders]);
 
+  it.each([
+    ['WhatsApp Chat with Benjamin.zip', 'Benjamin'],
+    ['WhatsApp Chat with Family Group', 'Family Group'],
+    ['  whatsapp   CHAT with   WhatsApp Friends 👨‍👩‍👧.ZIP  ', 'WhatsApp Friends 👨‍👩‍👧'],
+    ['משפחה WhatsApp Chat with Ben.zip', 'משפחה WhatsApp Chat with Ben'],
+    ['WhatsApp Chat with משפחה 💙.zip', 'משפחה 💙'],
+  ])('cleans display text only for %s', (source, expected) => {
+    expect(displayOutputChatName(source, hebrewLabels())).toBe(expected);
+    expect(outputChatName('WhatsApp Chat with Benjamin.zip')).toBe('WhatsApp Chat with Benjamin');
+  });
+
   it('localizes genuinely missing display names while retaining the legacy canonical identity and literal owner text', () => {
     const labels = hebrewLabels();
     expect(outputChatName()).toBe('Imported Chat');

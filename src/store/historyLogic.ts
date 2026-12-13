@@ -4,6 +4,7 @@ import { getSelectedSaveCandidates } from './selectionLogic';
 
 export function createExportHistoryItem(params: {
   completion: CompletionSummary;
+  conversationId?: string;
   files: ExtractedMediaFile[];
   selectedFileIds: ReadonlySet<string> | readonly string[];
   selectedMediaTypes: MediaTypeSelection;
@@ -30,6 +31,7 @@ export function createExportHistoryItem(params: {
   return {
     id: historyId(params.archiveFingerprint, params.workingDirectory, timestamp),
     exportFingerprint: params.archiveFingerprint,
+    ...(params.conversationId ? { conversationId: params.conversationId } : {}),
     exportTimestampIso: timestamp.toISOString(),
     chatName: params.chatName,
     outputFolderPath: params.outputFolderPath,

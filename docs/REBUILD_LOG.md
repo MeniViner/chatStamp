@@ -1672,3 +1672,84 @@ handed to the owner with exact steps in `dist/play/release-0.2.3-17/README.md`.
 Starting at merged code 17, the implementation, regression and review passes covered the sixteen numbered audit findings. Attachments require explicit, uniquely resolved message references. Import now reports missing, omitted, ambiguous and fallback data, asks about competing transcripts and exposes the source time zone. Date evidence follows the file through save, recovery and history. The filter commits a valid draft on Apply. History admits deletion only for outputs created by that operation, persists partial progress, and reuses the original SAF grant. Clipboard access is explicit. Completed saves expose failed cache cleanup and a retry action. Transcript search scans bounded pages and displays the chosen excerpt.
 
 Independent review added regressions for crossing midnight within Android's storage tolerance, inherited duplicate receipts, and old count-only history records without original evidence. A selected result far down a section was initially off screen. Try another way: retain its excerpt when opening that section. See the dated verification entry for runtime and field-test boundaries.
+
+## 2026-12-09 — Stage G2 unified default export
+
+The split default sent visuals to Pictures, audio to Music, and documents to Documents or Download. Results pointed at one of those paths and opened a single image in Gallery as the primary action. The default All view selected every supported input in the synthetic reproduction. The two field exports were unavailable, so their actual omissions and failure counts remain unknown.
+
+New default exports use one scoped Downloads folder under `Download/chatStamp/<conversation>`. MediaStore readback verifies ownership and the requested path before reporting success. Interrupted writes use the created URI and verify ownership during cleanup. Results shows the destination and the count of files already present, and opens the destination as its primary action. Existing output URIs and custom folder grants stay usable. Skip existing applies to records at the new target, including any earlier document already saved there.
+
+Try another way: the host lint run picked up generated files from a nested Claude checkout. The rerun excluded that checkout and passed from a fresh npm installation. The shell-simulated share lacked an effective file grant, so the emulator exercise used the regular Android ZIP picker. See the dated verification entry for runtime coverage.
+
+## 2026-12-09 — Stage G2 export layouts and the top-level chatStamp folder
+
+The owner clarified that opening one type's folder hid the other files and requested an export-time layout choice. The current flow shows Together and Separate by file type with category icons. It accepts the default top-level folder by an Android tree grant and lists all selected files in Results. The primary folder action targets the common parent. Results and History use the exact grant recorded with the operation.
+
+Distinct archive/layout profiles that would use an existing folder name receive a numbered sibling. Repeating the same archive and layout uses the existing profile. Retry retains its organization and validates folder access again. Earlier receipts keep their stored paths. See the verification entry for runtime scope.
+
+## 2026-12-10 — Play testing candidate 0.2.4 (18)
+
+The owner requested the corrected export build on Google Play testing. Starting from `544d2da`, the app, native module and release verifier now identify 0.2.4/code 18. The existing local upload key signed the production AAB; no signing material entered the repository. The signed AAB and bilingual notes are in `dist/play/release-0.2.4-18/`. Android Publisher API access was not available: two locally discovered service accounts belong to another project with the API disabled, and the cached Google Cloud OAuth token lacks the publisher scope. No Play edit, upload, track change or tester change occurred. **Try another way:** complete the verified signed handoff for owner upload through the documented Play Console steps. The physical real-export and store delivery checks remain open.
+
+The initial Python release-verifier suite retained two synthetic historical 0.2.3/code 17 fixtures through default expectations. **Try another way:** state those fixtures' historical version explicitly, then restart the full smoke cycle at `npm ci`. The final cycle and minified QA save results are recorded in `docs/VERIFICATION.md`.
+
+## 2026-12-11 — 0.2.5 (19) automatic ChatStamp folder
+
+The owner's 0.2.4 test still stopped at folder access. The default policy required a persisted grant for the top-level `chatStamp` tree. On Android 11+ the picker cannot select internal-storage root, and the native result handler accepted only `primary:chatStamp`; any ordinary choice failed as `ERR_CHATSTAMP_FOLDER_REQUIRED`, which the sheet showed as a generic folder error. Saving without a grant then asked for a destination.
+
+**Try another way:** stop requiring SAF for the default destination. Default exports now use `MediaStore.Downloads` under `Download/ChatStamp/<conversation>/<export>/`; `authorizeExportDestination` returns the captured intent without opening a picker or checking a grant, and a leftover `defaultFolder` is ignored. The custom-folder mode keeps a one-time SAF picker and persisted grant. The built-in path, tests, README and bilingual settings copy were updated to the automatic behavior. The signed 0.2.5/code19 AAB (SHA-256 `0d733cb5…d7a4`) and `.qa` APK passed the release verifier. On a wiped API 36 emulator the six-file synthetic export saved 6/6 with no folder prompt, and all files were present under `Download/ChatStamp/...`; `/sdcard/chatStamp` was absent. The Android Publisher API uploaded the bundle to Internal testing and set Alpha to 19; both tracks report `completed`. Physical handsets, real exports and Play review/availability remain open.
+
+## 2026-12-11 — remembered date filters for repeat exports
+
+The owner planned to repeat a WhatsApp export next week and wanted the picker to start at a chosen message date, remembering earlier choices. The selection screen now stores one lower-bound date and sort direction per chat. Applying or clearing a date persists immediately; a chat without a stored record falls back to the newest saved export in history, and an explicit clear is retained as an empty record so that fallback does not reappear. Presets cover All, Today, Last 7 days, Last 30 days and Since last export, with an active-filter row to clear the date in one tap.
+
+A clean save records the export day and moves the remembered start to the newest selected media day (not past today); partial or cancelled saves record only the export day. Recording is isolated from save completion, so a settings failure cannot block cleanup. Persistence is bounded to 24 chats and all stored values are validated when settings load.
+
+Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint and **127 Python tests**. The lint run needed an explicit ignore for the local nested `.claude/worktrees` checkout. Device interaction and signed release verification remain to be recorded.
+
+## 2026-12-11 — Play testing candidate 0.2.6 (20)
+
+The owner repeated the export workflow and asked the picker to start at a chosen date while remembering earlier choices. The release keeps the remembered lower-bound date and sort direction per chat, with presets, history fallback and explicit clears; the feature evidence is in the preceding entry. The app, native module and release verifier now identify 0.2.6/code 20, and the signed AAB plus bilingual notes are in `dist/play/release-0.2.6-20/`.
+
+**Try another way:** the Python release-verifier suite had hard-coded code 19 and version 0.2.5 defaults, so the bump failed nine cases. Those fixtures now derive the expected code from `CURRENT_VERSION_CODE` and use the current name, so the suite follows the production identity instead of duplicating it. The QA minified APK was verified with an explicit `.qa` package expectation after the production default rejected it.
+
+Host checks passed: TypeScript, **1,375 Vitest tests in 125 files**, ESLint and **127 Python tests**; native results recorded 67 JVM and 78 connected API 36 tests. On the emulator, **Last 7 days** reduced 11 files to one 11 December 2026 file, the 1-file save completed cleanly, and reopening the sheet showed **Today** selected because the stored cutoff advanced to the newest saved media day; **Show all** then cleared it and a cold re-import still showed all 11 files. The Android Publisher API set Internal testing and Alpha to 0.2.6 (20) `completed`; a separate readback confirmed both. Physical handsets, real exports, Gallery order, Play review/availability and actual 16 KiB execution remain open.
+
+## 2026-12-12 — Contact files (VCF) dedicated filter tab
+
+The owner requested a dedicated filter for contact-card files (`.vcf`) shared in a chat, separate from the general **Documents** tab. A new **Contacts** tab now appears alongside **All**, **Photos**, **Videos**, **Voice**, and **Documents**, showing only VCF files. Selecting, clearing, and range gestures on that tab affect only contact files; hidden selections in other tabs are preserved. The tab is hidden when the current chat contains no contact files.
+
+Files: `src/lib/mediaClassifier.ts` (`isContactFile`), `src/screens/FileSelectionScreen.tsx` (tabs + `inTab`), `src/components/MediaSelectionList.tsx` (contact icon), `src/i18n/locales/en.json` and `he.json` (tab labels). New tests in `__tests__/ownerUx14Selection.test.ts` and `__tests__/mediaClassifier.test.ts`.
+
+Host checks passed: TypeScript, **1,385 Vitest tests in 125 files**, ESLint and **127 Python tests**.
+Clean Android prebuild; signed four-ABI production AAB (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`) as 0.2.7/code 21. `verify-release.py` PASS: identity, min30/target36, permissions, backup policy, 16 KiB native alignment, upload certificate `efe36695cfc6a3d9ea8471527103f29e3374322ab09890af41692412d76a66c8`. Android Publisher API uploaded to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`.
+
+**UNVERIFIED:** physical-handset installs, real WhatsApp exports, Gallery date/order, Play review/availability, 16 KiB device execution.
+
+## 2026-12-13 — 0.2.8 UX, conversation library and incremental exports
+
+The 0.2.8 implementation adds a durable local conversation archive, overlap-aware transcript merging, per-entry content digests, conservative incremental selection, persistent participant identity, a searchable conversation viewer, and migration of accessible 0.2.7 transcript receipts. History now opens the conversation viewer and separates export-record removal from created-file deletion. Settings and output organization were reduced to compact Material-style controls. Android per-app locale configuration, exact locale settings launch, timestamped export previews, safe replacement receipts, and exact folder browsing are wired through the generated manifest and native module. The automatic root remains `Download/ChatStamp` because Android's document-tree restrictions do not reliably permit the internal storage root.
+
+Focused host verification passed **211 Vitest tests** across archive, store, import, coordinator, recovery, settings, history, deletion and folder-opening suites. TypeScript and ESLint passed. A clean Expo Android prebuild produced the QA debug APK as 0.2.8/code 22. The signed production AAB built successfully at `android/app/build/outputs/bundle/release/app-release.aab`, with SHA-256 `99bb250bc1605adff58670f92a4007b33f206be27a9c5724aa2f6169455b045b`, package `com.menis10tec.chatstamp`, code 22, min SDK 30 and target SDK 36. The merged release manifest contains `@xml/chatstamp_locales` and no prohibited broad-storage or application-network permissions. The emulator accepted an in-place QA install over 0.2.7 and launched 0.2.8/code 22 without a fatal app exception.
+
+The curated before/after evidence is in `dist/play/chatstamp-0.2.8-evidence/` and remains below 10 MB. The full legacy Vitest command still reports failures in stale UI mocks, locale-consumer expectations and direct-share test fixtures that predate the new native archive bridge. Those failures are recorded as unresolved test-suite maintenance, while the focused acceptance suites pass.
+
+**UNVERIFIED:** physical handset interaction, real WhatsApp export and Gallery order, connected instrumentation for this exact diff, Play upload/readback for code 22, Play review or tester visibility, and actual 16 KiB device execution.
+
+## 2026-12-13 — 0.2.8 final smoke and Play upload
+
+The final repository smoke passed from `npm ci`: TypeScript, 67 Vitest files / 754 tests, and ESLint (one existing hooks warning). Clean Expo prebuild passed. The signed production AAB built as `com.menis10tec.chatstamp` 0.2.8/code 22 with SHA-256 `a4d16a90c054b444617d4763d3d56b06c15b9a8c1bd32a532c85dcce614fdc25`; `verify-release.py` returned PASS for identity, SDKs, permissions, backup policy, orientation, bundle validity, alignment and the existing upload certificate.
+
+The Android Publisher API committed this exact code 22 to **Internal testing** and **Alpha** with the bilingual release notes. A fresh readback reports 0.2.8 (22), `completed`, on both tracks. The connected native runner executed 82 tests and had one emulator language-integration failure; the task is recorded as failed. Real-export, Gallery, physical-handset, tester-eligibility and Play-review checks remain separate and unverified.
+
+## 2026-12-13 — Local conversation library and URI reader
+
+Started from fix/core-rebuild 0929559 after checking PRs 1–4 and the 0.2.8 testing-track record. Display titles are independent of export paths. Home uses indexed previews and activity, and identity choices commit together in the library index. Archive writes now fail the import when persistence fails. The optional export continues to use existing selection and timestamp policies.
+
+Startup repairs missing links serially after both stores load. It yields between records and remembers failed source lookups. Removal records prevent automatic re-creation. Legacy receipts need matching transcript, message position, sender and attachment evidence. Only an exact source archive hash and entry identity can upgrade a receipt to an incoming digest. The reader resolves direct URIs, equal-digest alternatives and matching session files without persisting media. Probe results describe access and empty streams, not complete decoder integrity.
+
+Try another way — GitHub rejected the large PR 1 diff, so inspected the local merge. A missing Java runtime was resolved by selecting Homebrew JDK 17. Direct-share doubles needed the real archive storage contract. The standalone test APK omitted the locale resource despite the main application plugin. Inspecting the packaged manifest led to an explicit Android test manifest. Narrow-screen inspection led to a separate Home heading, compact conversation rows, shared media in the reader menu and an expanded participant sheet for searchable groups.
+
+## 2026-12-13 — 0.2.9 (23) release candidate
+
+Merged the main screenshot gallery into the development branch. Try another way — the previous Android CI policy rejected stale native version metadata. Aligned Expo, npm, the local module and Android Gradle versions for code 23. Play readback before upload showed code 22 on Internal and Alpha and no production release.

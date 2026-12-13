@@ -1,11 +1,13 @@
 import type { AppSettings, OutputOrganizationMode, OutputOrganizationSettings } from '../types/media';
 import { canonicalSourceTimeZone } from '../lib/dateEvidence';
-import { DEFAULT_GALLERY_ROOT, defaultOutputOrganization } from '../lib/outputOrganization';
+import { normalizeSelectionFilters } from '../lib/fileSelectionFilter';
+import { DEFAULT_OUTPUT_ROOT, defaultOutputOrganization } from '../lib/outputOrganization';
 
 export const defaultSettings: AppSettings = {
-  baseFolder: DEFAULT_GALLERY_ROOT,
+  baseFolder: DEFAULT_OUTPUT_ROOT,
   useDefaultFolder: true,
   saveDestinationMode: 'default-accurate-folder',
+  defaultFolder: null,
   customFolder: null,
   customFolderTimestampSupport: null,
   outputOrganization: defaultOutputOrganization,
@@ -17,18 +19,22 @@ export const defaultSettings: AppSettings = {
   developerMode: false,
   showTechnicalLogs: false,
   keepCacheAfterFailedRun: false,
-  lastOutputFolder: null
+  lastOutputFolder: null,
+  selectionFilters: {}
 };
 
 export function mergeSettings(value: Partial<AppSettings> | null | undefined): AppSettings {
   const outputOrganization = normalizeOutputOrganization(value?.outputOrganization as Record<string, unknown> | undefined);
+  const saveDestinationMode = value?.saveDestinationMode ?? (value?.useDefaultFolder === false ? 'custom-folder' : defaultSettings.saveDestinationMode);
   return {
     ...defaultSettings,
     ...value,
+    baseFolder: saveDestinationMode === 'custom-folder' ? value?.baseFolder ?? DEFAULT_OUTPUT_ROOT : DEFAULT_OUTPUT_ROOT,
     sourceTimeZone: canonicalSourceTimeZone(value?.sourceTimeZone),
     alwaysUseMessageDate: typeof value?.alwaysUseMessageDate === 'boolean' ? value.alwaysUseMessageDate : true,
     outputOrganization,
-    saveDestinationMode: value?.saveDestinationMode ?? (value?.useDefaultFolder === false ? 'custom-folder' : defaultSettings.saveDestinationMode)
+    saveDestinationMode,
+    selectionFilters: normalizeSelectionFilters(value?.selectionFilters)
   };
 }
 

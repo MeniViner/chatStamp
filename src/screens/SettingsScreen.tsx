@@ -4,9 +4,10 @@ import * as Application from 'expo-application';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Snackbar, Text } from 'react-native-paper';
 import { SourceTimeZoneSetting } from '../components/SourceTimeZoneSetting';
+import { FolderTreePreview } from '../components/FolderTreePreview';
 import { BottomSheet } from '../components/BottomSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { openAppLanguageSettings } from '../native/appLanguage';
+import { openAppLanguageSettings, setPlatformAppLanguage, supportsSystemAppLanguage } from '../native/appLanguage';
 import { openOutputFolderPicker } from '../native/outputFolderPicker';
 import { usePipelineStore } from '../store/pipelineStore';
 import { useHistoryStore } from '../store/historyStore';
@@ -17,11 +18,12 @@ import { useLanguageRestartStore } from '../store/languageRestartStore';
 import { discardImport } from '../services/operationCoordinator';
 import { getChatStampNativeModule } from '../native/chatStampNativeModule';
 import { useAppTheme } from '../theme/useAppTheme';
+import { DEFAULT_OUTPUT_ROOT, displayExportPath } from '../lib/outputOrganization';
 import { WizardScreen } from './WizardScreen';
 import { useTranslation } from 'react-i18next';
 import type { AppLanguagePreference, AppSettings, DuplicateHandlingMode, OutputOrganizationMode } from '../types/media';
 import {
-  AppLogo,
+  ExpandableTechnicalDetails,
   InfoRow,
   ListGroup,
   ListItem,
@@ -41,11 +43,10 @@ const appearanceModes: AppSettings['appearance'][] = ['system', 'light', 'dark']
 const organizationModes: OutputOrganizationMode[] = ['all-in-one', 'by-type', 'by-sender', 'by-sender-and-type'];
 const duplicateModes: DuplicateHandlingMode[] = ['keep-both', 'skip-existing', 'replace-existing'];
 const languageOptions: AppLanguagePreference[] = ['system', 'en', 'he'];
-type SettingsCategory = 'saving' | 'language' | 'appearance' | 'storage' | 'help' | 'advanced';
+type SettingsCategory = 'saving' | 'language' | 'appearance' | 'storage' | 'help' | 'advanced' | 'time-zone';
 
 export function SettingsScreen() {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const settings = useSettingsStore((state) => state.settings);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const resetSaveLocation = useSettingsStore((state) => state.resetSaveLocation);
@@ -56,28 +57,38 @@ export function SettingsScreen() {
   const [clearCacheOpen, setClearCacheOpen] = React.useState(false);
   const [clearHistoryOpen, setClearHistoryOpen] = React.useState(false);
   const [languageBusy, setLanguageBusy] = React.useState(false);
+  const [languageFallback, setLanguageFallback] = React.useState(false);
   const languageReserved = React.useRef(false);
   const restartRequired = useLanguageRestartStore((state) => state.required);
+  const platformLanguage = useLanguageRestartStore((state) => state.platformPreference);
+  const currentLanguage = platformLanguage ?? settings.languagePreference;
   const [organizationSheetOpen, setOrganizationSheetOpen] = React.useState(false);
+  const [duplicateSheetOpen, setDuplicateSheetOpen] = React.useState(false);
   const [category, setCategory] = React.useState<SettingsCategory | null>(null);
+  const customDestination = settings.saveDestinationMode === 'custom-folder';
+  const saveLocation = customDestination
+    ? settings.customFolder?.readablePathLabel ?? settings.customFolder?.displayName ?? t('settings.folderUnavailable')
+    : displayExportPath(DEFAULT_OUTPUT_ROOT);
   const categories = [
-    { id: 'saving', title: t('settings.categories.saving.title'), summary: t('settings.categories.saving.summary'), icon: 'folder-cog-outline' },
-    { id: 'language', title: t('settings.language'), summary: t('settings.categories.language.summary'), icon: 'translate' },
-    { id: 'appearance', title: t('settings.appearance'), summary: t('settings.categories.appearance.summary'), icon: 'theme-light-dark' },
-    { id: 'storage', title: t('settings.categories.storage.title'), summary: t('settings.categories.storage.summary'), icon: 'history' },
-    { id: 'help', title: t('settings.categories.help.title'), summary: t('settings.categories.help.summary'), icon: 'help-circle-outline' },
-    { id: 'advanced', title: t('settings.categories.advanced.title'), summary: t('settings.categories.advanced.summary'), icon: 'tune-variant' }
+    { id: 'saving', title: t('settings.categories.saving.title'), icon: 'folder-cog-outline' },
+    { id: 'language', title: t('settings.language'), icon: 'translate' },
+    { id: 'appearance', title: t('settings.appearance'), icon: 'theme-light-dark' },
+    { id: 'storage', title: t('settings.categories.storage.title'), icon: 'history' },
+    { id: 'help', title: t('settings.categories.help.title'), icon: 'help-circle-outline' },
+    { id: 'advanced', title: t('settings.categories.advanced.title'), icon: 'tune-variant' }
   ] as const;
   const currentCategory = categories.find((entry) => entry.id === category);
   const appVersion = `\u200e${Application.nativeApplicationVersion ?? '0.1.0'} (${Application.nativeBuildVersion ?? t('settings.devBuild')})`;
 
   const goBack = React.useCallback(() => {
     if (organizationSheetOpen) setOrganizationSheetOpen(false);
+    else if (duplicateSheetOpen) setDuplicateSheetOpen(false);
     else if (clearCacheOpen) setClearCacheOpen(false);
     else if (clearHistoryOpen) setClearHistoryOpen(false);
+    else if (category === 'time-zone') setCategory('advanced');
     else if (category !== null) setCategory(null);
     else closeOverlayStage('welcome');
-  }, [category, clearCacheOpen, clearHistoryOpen, closeOverlayStage, organizationSheetOpen]);
+  }, [category, clearCacheOpen, clearHistoryOpen, closeOverlayStage, duplicateSheetOpen, organizationSheetOpen]);
 
   React.useEffect(() => {
     const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -116,7 +127,8 @@ export function SettingsScreen() {
     if (languageReserved.current) return;
     languageReserved.current = true; setLanguageBusy(true);
     try {
-      await updateSettings({ languagePreference });
+      if (supportsSystemAppLanguage()) await setPlatformAppLanguage(languagePreference);
+      else await updateSettings({ languagePreference });
       const required = await syncI18nLanguage(languagePreference);
       useLanguageRestartStore.getState().setRequired(required, required);
     } catch {
@@ -154,73 +166,35 @@ export function SettingsScreen() {
   return (
     <WizardScreen
       stage="settings"
-      title={currentCategory?.title ?? t('settings.title')}
-      subtitle={currentCategory?.summary}
+      title={category === 'time-zone' ? t('evidence.zoneTitle') : currentCategory?.title ?? t('settings.title')}
       onBack={goBack}
     >
-      <ScrollView key={category ?? 'menu'} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {category === 'time-zone' ? <SourceTimeZoneSetting value={settings.sourceTimeZone} onSave={async (sourceTimeZone) => {
+        try {
+          await updateSettings({ sourceTimeZone });
+          setCategory('advanced');
+        } catch { setSnackbar(t('settings.saveFailed')); }
+      }} /> : <ScrollView key={category ?? 'menu'} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {category === null ? <>
           {menuGroups.map((group, index) => <ListGroup key={index}>
             {group.map((entry) => <NavigationItem key={entry.id} icon={entry.icon} title={entry.title}
-              description={entry.summary} onPress={() => setCategory(entry.id)} />)}
+              description={entry.id === 'language' ? t(`settings.languageOptions.${currentLanguage}`) : undefined}
+              onPress={() => setCategory(entry.id)} />)}
           </ListGroup>)}
-          <ListGroup style={styles.aboutGroup}>
-            <ListItem leading={<AppLogo />}
-              title={t('onboarding.appName')} description={appVersion} onPress={() => setCategory('help')} />
-          </ListGroup>
         </> : null}
         {category === 'saving' ? <>
-        <Section title={t('settings.saveLocation')} icon="folder-cog-outline">
-          <ListGroup>
-            <DestinationCard
-              title={t('settings.defaultAccurateFolder')}
-              description={t('settings.defaultAccurateFolderBody')}
-              selected={settings.saveDestinationMode === 'default-accurate-folder'}
-              badge={t('settings.recommended')}
-              onPress={() =>
-                void saveSettings({
-                  saveDestinationMode: 'default-accurate-folder',
-                  useDefaultFolder: true
-                })
-              }
-            />
-            <DestinationCard
-              title={t('settings.customFolder')}
-              description={
-                settings.customFolder?.readablePathLabel ??
-                settings.customFolder?.displayName ??
-                t('settings.customFolderBody')
-              }
-              selected={settings.saveDestinationMode === 'custom-folder'}
-              onPress={() => void chooseFolder()}
-            />
-            <ListItem icon="folder-plus-outline" title={t('settings.chooseFolder')} onPress={() => void chooseFolder()} />
-            <ListItem icon="restore" title={t('settings.resetToDefault')}
-              onPress={() => { void resetSaveLocation().catch(() => setSnackbar(t('settings.saveFailed'))); }} />
-          </ListGroup>
-          <ListGroup>
-            {settings.saveDestinationMode === 'custom-folder' ? (
-              <Detail icon="calendar-outline" label={t('settings.customFolderDateAccuracy')} value={t('settings.customFolderDateBody')} />
-            ) : null}
-            <UiSettingRow
-              icon="calendar-sync-outline"
-              title={t('settings.alwaysUseMessageDate')}
-              description={t('settings.alwaysUseMessageDateBody')}
-              value={settings.alwaysUseMessageDate}
-              onValueChange={(alwaysUseMessageDate) => void saveSettings({ alwaysUseMessageDate })}
-            />
-            <SourceTimeZoneSetting value={settings.sourceTimeZone} onSave={(sourceTimeZone) => saveSettings({ sourceTimeZone })} />
-            <Detail icon="folder-outline" label={t('settings.lastOutputFolder')} value={settings.lastOutputFolder ?? t('settings.noneYet')} path />
-          </ListGroup>
-        </Section>
+        <ListGroup>
+          <Detail icon="folder-outline" label={t('settings.saveLocation')} value={saveLocation} path />
+          <ListItem icon="folder-plus-outline" title={t('settings.chooseFolder')} onPress={() => void chooseFolder()} />
+          {customDestination ? <ListItem icon="restore" title={t('settings.resetToDefault')}
+            onPress={() => { void resetSaveLocation().catch(() => setSnackbar(t('settings.saveFailed'))); }} /> : null}
+        </ListGroup>
 
         <Section title={t('settings.outputOrg')} icon="folder-multiple-outline">
           <ListGroup>
-            <ListItem icon="file-tree-outline"
-              title={t(`settings.organizationModes.${settings.outputOrganization.mode}.title`)}
-              description={getOrganizationSummaryText(t, settings.outputOrganization)}
-              onPress={() => setOrganizationSheetOpen(true)}
-              trailing={<Text variant="labelLarge" style={{ color: theme.colors.primary }}>{t('settings.change')}</Text>} />
+            <NavigationItem icon="file-tree-outline" title={t('settings.folderLayout')}
+              description={t(`settings.organizationModes.${settings.outputOrganization.mode}.title`)}
+              onPress={() => setOrganizationSheetOpen(true)} />
             <UiSettingRow
               icon="folder-clock-outline"
               title={t('settings.createExportTimestampFolder')}
@@ -231,60 +205,48 @@ export function SettingsScreen() {
                 })
               }
             />
+            <NavigationItem icon="content-duplicate" title={t('settings.duplicateHandling')}
+              description={t(`settings.duplicateModes.${settings.outputOrganization.duplicateHandling}`)}
+              onPress={() => setDuplicateSheetOpen(true)} />
           </ListGroup>
         </Section>
 
-        <Section title={t('settings.duplicateHandling')} icon="content-duplicate">
-          <ListGroup>
-            {duplicateModes.map((mode) => (
-              <OptionChoiceCard
-                key={mode}
-                title={t(`settings.duplicateModes.${mode}`)}
-                description={t(`outputOptions.duplicateModes.${mode}.body`)}
-                selected={settings.outputOrganization.duplicateHandling === mode}
-                caution={mode === 'replace-existing'}
-                onPress={() =>
-                  void saveSettings({
-                    outputOrganization: { duplicateHandling: mode }
-                  })
-                }
-              />
-            ))}
-          </ListGroup>
-        </Section>
+        <ListGroup>
+          <UiSettingRow icon="calendar-sync-outline" title={t('settings.alwaysUseMessageDate')}
+            value={settings.alwaysUseMessageDate}
+            onValueChange={(alwaysUseMessageDate) => void saveSettings({ alwaysUseMessageDate })} />
+          <ExpandableTechnicalDetails collapsedTitle={t('settings.dateInfo')} expandedTitle={t('common.hideTechnicalDetails')}>
+            <Text style={textStyles.start}>{t('settings.alwaysUseMessageDateBody')}</Text>
+            {customDestination ? <Text style={textStyles.start}>{t('settings.customFolderDateBody')}</Text> : null}
+          </ExpandableTechnicalDetails>
+        </ListGroup>
         </> : null}
 
         {category === 'language' ?
-        <Section title={t('settings.language')} icon="translate">
-          <Text variant="bodyMedium" style={[styles.note, textStyles.start, { color: theme.colors.onSurfaceVariant }]}>
-            {t('settings.languageInfo')}
-          </Text>
+        <>
           {restartRequired ? <SecondaryButton icon="restart" onPress={() => useLanguageRestartStore.getState().requestPrompt()}>{t('languageRestart.now')}</SecondaryButton> : null}
           <ListGroup>
-            {languageOptions.map((languagePreference) => (
+            {!supportsSystemAppLanguage() || languageFallback ? languageOptions.map((languagePreference) => (
               <OptionChoiceCard
                 key={languagePreference}
                 title={t(`settings.languageOptions.${languagePreference}`)}
-                description={t(`settings.languageBodies.${languagePreference}`)}
-                selected={settings.languagePreference === languagePreference}
+                selected={currentLanguage === languagePreference}
                 disabled={languageBusy}
                 onPress={() => void applyLanguagePreference(languagePreference)}
               />
-            ))}
-          </ListGroup>
-          <ListGroup>
+            )) :
             <NavigationItem
               icon="android"
               title={t('settings.openAppLanguageSettings')}
+              description={t(`settings.languageOptions.${currentLanguage}`)}
               onPress={() => {
                 void openAppLanguageSettings().then((outcome) => {
-                  if (outcome === 'opened-system-settings') setSnackbar(t('settings.languageSettingsFallbackOpened'));
-                  else if (outcome === 'unsupported') setSnackbar(t('settings.languageSystemFallback'));
+                  if (outcome === 'unsupported') setLanguageFallback(true);
                 });
               }}
-            />
+            />}
           </ListGroup>
-        </Section>
+        </>
         : null}
 
         {category === 'appearance' ?
@@ -294,7 +256,6 @@ export function SettingsScreen() {
             <UiSettingRow
               icon="palette-swatch-variant"
               title={t('settings.dynamicColors')}
-              description={t('settings.dynamicColorsBody')}
               value={settings.useDynamicColors}
               onValueChange={(value) => void saveSettings({ useDynamicColors: value })}
             />
@@ -302,25 +263,14 @@ export function SettingsScreen() {
         </Section>
         : null}
 
-        {category === 'help' ? <>
-        <Section title={t('settings.privacySupport')} icon="shield-account-outline">
-          <Text variant="bodyMedium" style={[styles.note, textStyles.start, { color: theme.colors.onSurfaceVariant }]}>{t('settings.privacySummary')}</Text>
-          <ListGroup>
-            <NavigationItem icon="shield-lock-outline" title={t('settings.privacyPolicy')}
-              onPress={() => void openSupportLink('https://meniviner.github.io/chatStamp/privacy-policy.html')} />
-            <NavigationItem icon="email-outline" title={t('settings.contactSupport')}
-              onPress={() => void openSupportLink('mailto:menis10tec@gmail.com')} />
-          </ListGroup>
-        </Section>
-
-        <Section title={t('settings.appOptions')} icon="tune-variant">
-          <ListGroup>
-            <NavigationItem icon="play-circle-outline" title={t('settings.showWelcomeTourAgain')}
-              description={t('settings.welcomeTourBody')} onPress={() => requestOnboardingReplay()} />
-            <Detail icon="information-outline" label={t('settings.versionBuild')} value={appVersion} />
-          </ListGroup>
-        </Section>
-        </> : null}
+        {category === 'help' ? <ListGroup>
+          <Detail icon="information-outline" label={t('settings.versionBuild')} value={appVersion} />
+          <NavigationItem icon="play-circle-outline" title={t('settings.showWelcomeTourAgain')} onPress={() => requestOnboardingReplay()} />
+          <NavigationItem icon="shield-lock-outline" title={t('settings.privacyPolicy')}
+            onPress={() => void openSupportLink('https://meniviner.github.io/chatStamp/privacy-policy.html')} />
+          <NavigationItem icon="email-outline" title={t('settings.contactSupport')}
+            onPress={() => void openSupportLink('mailto:menis10tec@gmail.com')} />
+        </ListGroup> : null}
 
         {category === 'advanced' ?
         <Section title={t('settings.developerMode')} icon="code-braces">
@@ -336,6 +286,8 @@ export function SettingsScreen() {
               value={settings.showTechnicalLogs} onValueChange={(value) => void saveSettings({ showTechnicalLogs: value })} /> : null}
             {settings.developerMode ? <UiSettingRow icon="archive-outline" title={t('settings.keepCache')}
               value={settings.keepCacheAfterFailedRun} onValueChange={(value) => void saveSettings({ keepCacheAfterFailedRun: value })} /> : null}
+            <NavigationItem icon="map-clock-outline" title={t('evidence.zoneTitle')}
+              description={settings.sourceTimeZone ?? t('evidence.followDeviceZone')} onPress={() => setCategory('time-zone')} />
           </ListGroup>
         </Section>
         : null}
@@ -350,7 +302,7 @@ export function SettingsScreen() {
           </ListGroup>
         </Section>
         : null}
-      </ScrollView>
+      </ScrollView>}
 
       <OutputOrganizationSheet
         visible={organizationSheetOpen}
@@ -362,6 +314,19 @@ export function SettingsScreen() {
           })
         }
       />
+      <BottomSheet visible={duplicateSheetOpen} title={t('settings.duplicateHandling')}
+        onDismiss={() => setDuplicateSheetOpen(false)}>
+        <ListGroup>
+          {duplicateModes.map((mode) => <OptionChoiceCard key={mode}
+            title={t(`settings.duplicateModes.${mode}`)}
+            description={t(`outputOptions.duplicateModes.${mode}.body`)}
+            selected={settings.outputOrganization.duplicateHandling === mode} caution={mode === 'replace-existing'}
+            onPress={() => {
+              void saveSettings({ outputOrganization: { duplicateHandling: mode } });
+              setDuplicateSheetOpen(false);
+            }} />)}
+        </ListGroup>
+      </BottomSheet>
 
       <ConfirmDialog
         visible={clearCacheOpen}
@@ -402,81 +367,33 @@ function OutputOrganizationSheet({
   onModeChange: (mode: OutputOrganizationMode) => void;
 }) {
   const { t } = useTranslation();
-  const theme = useAppTheme();
 
   return (
     <BottomSheet
       visible={visible}
       title={t('settings.outputOrg')}
-      subtitle={t('settings.outputOrgSubtitle')}
       onDismiss={onDismiss}
       footer={<PrimaryButton onPress={onDismiss}>{t('common.ok')}</PrimaryButton>}
     >
       <ListGroup>
         {organizationModes.map((mode) => (
-          <PressCard
+          <OptionChoiceCard
             key={mode}
             title={t(`settings.organizationModes.${mode}.title`)}
-            body={t(`settings.organizationModes.${mode}.body`)}
-            example={t(`settings.organizationModes.${mode}.example`)}
             selected={settings.outputOrganization.mode === mode}
             onPress={() => onModeChange(mode)}
-          />
+          >
+            <FolderTreePreview mode={mode} timestamped={settings.outputOrganization.createExportTimestampFolder}
+              selected={settings.outputOrganization.mode === mode} />
+          </OptionChoiceCard>
         ))}
       </ListGroup>
-      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-        {t('settings.outputOrgFooter')}
-      </Text>
     </BottomSheet>
   );
 }
 
 function Section({ title, icon, children }: { title: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; children: React.ReactNode }) {
   return <SettingsSectionCard title={title} icon={icon}>{children}</SettingsSectionCard>;
-}
-
-function DestinationCard({
-  title,
-  description,
-  selected,
-  onPress,
-  badge
-}: {
-  title: string;
-  description: string;
-  selected: boolean;
-  onPress: () => void;
-  badge?: string;
-}) {
-  return (
-    <OptionChoiceCard
-      title={title}
-      description={description}
-      selected={selected}
-      badge={badge}
-      showRadio={false}
-      onPress={onPress}
-      technicalDetail={description.includes('/') || description.includes('\\') ? description : undefined}
-    />
-  );
-}
-
-function PressCard({
-  title,
-  body,
-  example,
-  selected,
-  onPress
-}: {
-  title: string;
-  body: string;
-  example: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <OptionChoiceCard title={title} description={body} technicalDetail={example} selected={selected} onPress={onPress} />
-  );
 }
 
 function Detail({ icon, label, value, path = false }: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string; value: string; path?: boolean }) {
@@ -510,31 +427,14 @@ function ThemeModeSelector({ value, onChange }: { value: AppSettings['appearance
           );
         })}
       </View>
-      <Text variant="bodySmall" style={[textStyles.start, { color: theme.colors.onSurfaceVariant }]}>{t(`settings.appearanceBodies.${value}`)}</Text>
     </View>
   );
-}
-
-function getOrganizationSummaryText(
-  t: (key: string) => string,
-  organization: AppSettings['outputOrganization']
-): string {
-  const parts = [t(`settings.organizationModes.${organization.mode}.title`)];
-  parts.push(organization.createExportTimestampFolder ? t('settings.createExportTimestampFolder') : t('settings.noExportTimestampFolder'));
-  parts.push(t(`settings.duplicateModes.${organization.duplicateHandling}`));
-  return parts.join(' • ');
 }
 
 const styles = StyleSheet.create({
   content: {
     gap: spacing.section,
     paddingBottom: spacing.section
-  },
-  note: {
-    paddingHorizontal: spacing.tinyGap
-  },
-  aboutGroup: {
-    marginTop: spacing.smallGap
   },
   themeSelector: {
     padding: spacing.compactInner,

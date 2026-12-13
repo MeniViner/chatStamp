@@ -26,6 +26,20 @@ function file(id: string, mediaType: ExtractedMediaFile['mediaType']): Extracted
 }
 
 describe('settings and history helpers', () => {
+  it('creates timestamped export subfolders for a fresh install', () => {
+    expect(defaultSettings.outputOrganization.createExportTimestampFolder).toBe(true);
+    expect(mergeSettings(null).outputOrganization.createExportTimestampFolder).toBe(true);
+  });
+
+  it.each([false, true])('preserves a persisted timestamp-folder choice of %s during upgrade', (createExportTimestampFolder) => {
+    const persisted = {
+      mode: 'by-sender-and-type' as const,
+      duplicateHandling: 'replace-existing' as const,
+      createExportTimestampFolder
+    };
+    expect(mergeSettings({ outputOrganization: persisted }).outputOrganization).toEqual(persisted);
+  });
+
   it('merges persisted settings with current defaults', () => {
     const merged = mergeSettings({ appearance: 'dark', outputOrganization: { mode: 'by-type' } as never });
     expect(merged.appearance).toBe('dark');
@@ -33,7 +47,7 @@ describe('settings and history helpers', () => {
     expect(merged.onboardingCompleted).toBe(false);
     expect(merged.baseFolder).toBe(defaultSettings.baseFolder);
     expect(merged.outputOrganization.mode).toBe('by-type');
-    expect(merged.outputOrganization.createExportTimestampFolder).toBe(false);
+    expect(merged.outputOrganization.createExportTimestampFolder).toBe(true);
     expect(merged.outputOrganization.duplicateHandling).toBe('skip-existing');
     expect(merged.alwaysUseMessageDate).toBe(true);
     expect(mergeSettings({ alwaysUseMessageDate: true }).alwaysUseMessageDate).toBe(true);
@@ -43,6 +57,26 @@ describe('settings and history helpers', () => {
   it('persists developer mode as an explicit opt-in', () => {
     expect(mergeSettings({ developerMode: true }).developerMode).toBe(true);
     expect(defaultSettings.developerMode).toBe(false);
+  });
+
+  it('normalizes remembered start-date filters and keeps explicit clears', () => {
+    const merged = mergeSettings({ selectionFilters: {
+      Chat: { from: '2026-11-01', newest: false, lastExportDay: '2026-12-04', updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      cleared: { from: '', newest: true, updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      invalid: { from: '2026-02-31', newest: true, updatedAtIso: 'not-a-date' }
+    } as never });
+    expect(merged.selectionFilters).toEqual({
+      Chat: { from: '2026-11-01', newest: false, lastExportDay: '2026-12-04', updatedAtIso: '2026-12-10T10:00:00.000Z' },
+      cleared: { from: '', newest: true, updatedAtIso: '2026-12-10T10:00:00.000Z' }
+    });
+    expect(defaultSettings.selectionFilters).toEqual({});
+    expect(mergeSettings({}).selectionFilters).toEqual({});
+  });
+
+  it('updates the built-in output root for existing default settings', () => {
+    const legacy = '/storage/emulated/0/Pictures/chatStamp';
+    expect(mergeSettings({ baseFolder: legacy }).baseFolder).toBe('/storage/emulated/0/Download/ChatStamp');
+    expect(mergeSettings({ baseFolder: legacy, useDefaultFolder: false }).baseFolder).toBe(legacy);
   });
 
   it('maps legacy organization flags to the new explicit modes', () => {

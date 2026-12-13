@@ -16,6 +16,7 @@ type BottomSheetProps = {
   children: React.ReactNode;
   footer?: React.ReactNode;
   scrollable?: boolean;
+  expanded?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 };
 
@@ -27,6 +28,7 @@ export function PremiumBottomSheet({
   children,
   footer,
   scrollable = true,
+  expanded = false,
   contentStyle
 }: BottomSheetProps) {
   const { t } = useTranslation();
@@ -35,6 +37,8 @@ export function PremiumBottomSheet({
   const { height } = useWindowDimensions();
   const maximumHeight = Math.max(1, height - insets.top - spacing.smallGap);
   const bottomInset = getBottomSheetBottomPadding(insets.bottom, spacing.compactInner);
+
+  if (!visible) return null;
 
   return (
     <Modal
@@ -53,6 +57,7 @@ export function PremiumBottomSheet({
               styles.sheet,
               {
                 backgroundColor: surfaceRoles(theme).low,
+                height: expanded ? maximumHeight : undefined,
                 maxHeight: maximumHeight
               }
             ]}
@@ -60,7 +65,7 @@ export function PremiumBottomSheet({
             <View style={[styles.handle, { backgroundColor: theme.colors.onSurfaceVariant }]} />
             <View style={styles.header}>
               <View style={styles.headerText}>
-                <Text variant="headlineSmall" style={[styles.title, textStyles.start]}>
+                <Text variant={expanded ? "titleLarge" : "headlineSmall"} style={[styles.title, textStyles.start]}>
                   {title}
                 </Text>
                 {subtitle ? (
@@ -72,7 +77,7 @@ export function PremiumBottomSheet({
                   </Text>
                 ) : null}
               </View>
-              <IconButton icon="close" onPress={onDismiss} accessibilityLabel={t('common.close')} />
+              <IconButton icon="close" style={styles.touchTarget} onPress={onDismiss} accessibilityLabel={t('common.close')} />
             </View>
             <View style={styles.bodyWrap}>
               {scrollable ? (
@@ -165,6 +170,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     letterSpacing: 0
   },
+  touchTarget: { width: 48, height: 48, margin: 0 },
   scrollContent: {
     gap: spacing.gap,
     paddingBottom: spacing.section

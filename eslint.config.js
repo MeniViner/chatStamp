@@ -4,6 +4,7 @@ module.exports = [
   ...expoConfig,
   {
     ignores: [
+      '.claude/**',
       'dist/**',
       'android/**',
       'ios/**',

@@ -49,6 +49,17 @@ export class HistoryRepository {
     return this.serial(async () => (await this.detail(id))?.results ?? null);
   }
 
+  linkConversation(id: string, conversationId: string): Promise<void> {
+    return this.serial(async () => {
+      const detail = await this.detail(id);
+      if (!detail) return;
+      await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({
+        ...detail, summary: { ...detail.summary, conversationId }
+      }));
+      await this.reconcile();
+    });
+  }
+
   remove(id: string): Promise<void> {
     return this.serial(async () => this.removeRecord(id, await this.reconcile()));
   }
@@ -83,11 +94,7 @@ export class HistoryRepository {
           : { ...row, outputDeleteFailed: true };
       });
       const failed = results.filter(createdOutputPendingDeletion).length;
-      if (failed) {
-        await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ ...detail, results }));
-      } else {
-        await this.removeRecord(id, items);
-      }
+      await this.storage.writeAtomic(historyDetailFileName(id), JSON.stringify({ ...detail, results }));
       return { deleted: pending.length - failed, failed };
     });
   }
@@ -195,6 +202,10 @@ function parseDetail(text: string | null): Detail | null {
 function preserveFolderGrant(item: ExportHistoryItem, previous?: ExportHistoryItem): ExportHistoryItem {
   const destination = item.outputDirectory || item.outputFolderPath;
   const oldDestination = previous?.outputDirectory || previous?.outputFolderPath;
+  if (!destination.trim() && previous?.id === item.id && oldDestination?.trim() && previous.counts.totalSaved > 0) {
+    return { ...item, outputDirectory: previous.outputDirectory, outputFolderPath: previous.outputFolderPath,
+      saveMethod: previous.saveMethod, folderTreeUri: previous.folderTreeUri };
+  }
   if (item.folderTreeUri?.trim() || !previous?.folderTreeUri?.trim() || previous.id !== item.id
     || item.saveMethod !== 'saf-custom-folder' || previous.saveMethod !== 'saf-custom-folder'
     || !destination.trim() || destination !== oldDestination) return item;

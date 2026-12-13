@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { parseWhatsAppChatTextAsync, type ChatParseResult } from '../lib/chatParser';
+import { indexColonFilenames, parseWhatsAppChatTextAsync, type ChatParseResult } from '../lib/chatParser';
 import { classifyMedia, isSupportedForMvp } from '../lib/mediaClassifier';
 import { attachChatRecordsToMedia } from '../lib/matcher';
 import { normalizeFilename } from '../lib/filename';
@@ -10,9 +10,14 @@ import { getChatStampNativeModule } from '../native/chatStampNativeModule';
 import { listTranscriptOptions, type TranscriptChoice } from '../lib/transcriptDetection';
 import { PipelineError, TranscriptChoiceRequired, asPipelineError } from '../lib/pipelineErrors';
 import { createOperationId } from '../lib/operationProgress';
+import { toTranscriptEntries } from '../lib/transcriptMessages';
+import { getWallTime, readLocalChatTime } from '../lib/whatsappDate';
+import { outputChatName } from '../lib/outputOrganization';
+import type { ArchiveInputMessage, ConversationImport } from '../lib/conversationArchive';
 import type { ChatMediaRecord, ExtractedMediaFile, ImportSummary, ProcessingProgress } from '../types/media';
 
 export type ImportPipelineResult = {
+  conversationImport?: ConversationImport;
   workingDirectory: string;
   operationId: string;
   archiveFingerprint: string;
@@ -39,7 +44,7 @@ export type ImportWhatsAppZipParams = {
 export { CHAT_TRANSCRIPT_SENDER };
 
 export async function importWhatsAppZip({
-  zipUri,
+  zipUri, zipName,
   timeZone, transcriptChoice,
   operationId = createOperationId('import'),
   onProgress
@@ -85,6 +90,7 @@ export async function importWhatsAppZip({
           sourcePath,
           modificationTime: file.modificationTime ?? undefined,
           sizeBytes: file.sizeBytes,
+          contentDigest: file.contentDigest,
           uri: file.uri,
           mediaType: classifyMedia(file.filename),
           sourceKind: 'zip-media'
@@ -94,6 +100,7 @@ export async function importWhatsAppZip({
     const parsedChat = await parseWhatsAppChatTextAsync(chatText, extractedMediaFiles, {
       timeZone, skippedPaths: extraction.skippedEntries.map((entry) => entry.sourcePath)
     });
+    if (!parsedChat.preview.totalMessages) throw new PipelineError('NO_TRANSCRIPT');
     logger.debug('Number of parsed messages', parsedChat.preview.totalMessages);
     if (extractedMediaFiles.length === 0) {
       logger.warn('No supported media files found in export', {
@@ -127,6 +134,10 @@ export async function importWhatsAppZip({
     });
 
     return {
+      conversationImport: {
+        ...buildConversationImport(chatText, parsedChat, zipName, chosenTranscript.id, transcript.contentDigest, matchedMediaFiles),
+        sourceArchiveDigest: extraction.archiveFingerprint
+      },
       workingDirectory,
       operationId,
       archiveFingerprint: extraction.archiveFingerprint,
@@ -234,3 +245,33 @@ export async function clearWorkingDirectory(workingDirectory?: string): Promise<
 }
 
 export const MAX_TRANSCRIPT_BYTES = 16 * 1024 * 1024;
+
+export function buildConversationImport(text: string, parsed: ChatParseResult, name: string, transcriptId: string,
+  transcriptDigest: string | undefined, files: ExtractedMediaFile[]): ConversationImport {
+  const assignments = new Map<number, { id: string; digest: string }[]>();
+  const extraFiles: ConversationImport['extraFiles'] = [];
+  for (const file of files) {
+    if (!file.contentDigest) continue;
+    const attachment = { id: file.id, digest: file.contentDigest };
+    const index = file.matchedRecord?.messageIndex;
+    if (index === undefined) extraFiles.push(attachment);
+    else {
+      const attachments = assignments.get(index) ?? [];
+      attachments.push(attachment);
+      assignments.set(index, attachments);
+    }
+  }
+  const messages: ArchiveInputMessage[] = [];
+  for (const entry of toTranscriptEntries(text, indexColonFilenames(files))) {
+    if (entry.kind === 'day') continue;
+    if (entry.kind === 'text') {
+      messages.push({ entry });
+      continue;
+    }
+    const local = entry.date && readLocalChatTime(entry.date, entry.time);
+    const clock = local ? getWallTime(local, parsed.dateOrder) : undefined;
+    const attachments = entry.kind === 'message' && entry.messageIndex !== undefined ? assignments.get(entry.messageIndex) : undefined;
+    messages.push({ entry, clock, date: entry.date, attachments });
+  }
+  return { name: name.trim().replace(/\.zip$/i, '') || outputChatName(name), importedAt: new Date().toISOString(), transcriptId, transcriptDigest, messages, extraFiles };
+}

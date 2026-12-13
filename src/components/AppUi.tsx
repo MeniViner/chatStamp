@@ -89,7 +89,7 @@ export function AppScreenScaffold({
         {onBack ? <Appbar.BackAction accessibilityLabel={t('common.back')} disabled={backDisabled} onPress={onBack} /> : null}
         <View style={styles.flex}>
           {titleMode === 'compact' ? (
-            <Text variant="titleLarge" numberOfLines={1} ellipsizeMode="tail" accessibilityRole="header"
+            <Text variant="titleMedium" numberOfLines={1} ellipsizeMode="tail" accessibilityRole="header"
               style={[styles.compactTitle, textStyles.start]}>
               {title}
             </Text>
@@ -201,6 +201,7 @@ export function PrimaryButton({
   children,
   icon,
   disabled,
+  loading,
   iconAfterLabel = false,
   onPress,
   style
@@ -208,6 +209,7 @@ export function PrimaryButton({
   children: React.ReactNode;
   icon?: string;
   disabled?: boolean;
+  loading?: boolean;
   /** Places a directional icon after the label, as in "Next →". */
   iconAfterLabel?: boolean;
   onPress?: () => void;
@@ -218,6 +220,7 @@ export function PrimaryButton({
       mode="contained"
       icon={icon}
       disabled={disabled}
+      loading={loading}
       onPress={onPress}
       style={[styles.fullButton, style]}
       contentStyle={[styles.primaryButtonContent, iconAfterLabel ? styles.iconAfterLabel : null]}
@@ -351,6 +354,7 @@ export function ListItem({
   accessibilityRole,
   accessibilityState,
   children,
+  compact = false,
   titleNumberOfLines
 }: {
   icon?: IconName;
@@ -365,6 +369,7 @@ export function ListItem({
   accessibilityRole?: 'button' | 'radio' | 'switch' | 'checkbox' | 'link';
   accessibilityState?: { checked?: boolean; selected?: boolean; disabled?: boolean };
   children?: React.ReactNode;
+  compact?: boolean;
   titleNumberOfLines?: number;
 }) {
   const theme = useAppTheme();
@@ -384,7 +389,7 @@ export function ListItem({
           {title}
         </Text>
         {description ? (
-          <Text variant="bodyMedium" style={[textStyles.start, { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }]}>
+          <Text variant="bodyMedium" numberOfLines={compact ? 2 : undefined} style={[textStyles.start, { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }]}>
             {description}
           </Text>
         ) : null}
@@ -392,7 +397,7 @@ export function ListItem({
       {trailing}
     </>
   );
-  const rowStyle = [styles.listItem, extras ? styles.listItemWithExtras : null, { opacity: disabled ? 0.5 : 1 }];
+  const rowStyle = [styles.listItem, compact ? styles.compactRow : null, extras ? styles.listItemWithExtras : null, { opacity: disabled ? 0.5 : 1 }];
   const selectedSurface = selected ? { backgroundColor: theme.colors.secondaryContainer } : null;
   if (!onPress) {
     return <View style={selectedSurface}><View style={rowStyle}>{body}</View>{extras}</View>;
@@ -496,6 +501,8 @@ export function InfoBanner({ icon, title, body, tone = 'primary', onPress, child
 export function OptionChoiceCard({
   title,
   description,
+  icon,
+  children,
   selected,
   disabled,
   badge,
@@ -507,6 +514,8 @@ export function OptionChoiceCard({
 }: {
   title: string;
   description?: string;
+  icon?: IconName;
+  children?: React.ReactNode;
   selected: boolean;
   disabled?: boolean;
   badge?: string;
@@ -525,6 +534,7 @@ export function OptionChoiceCard({
     <ListItem
       title={title}
       description={description}
+      icon={icon}
       selected={selected}
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
@@ -537,6 +547,7 @@ export function OptionChoiceCard({
         <MaterialCommunityIcons name="check-circle" size={24} color={caution ? theme.colors.error : theme.colors.primary} importantForAccessibility="no" />
       ) : null}
     >
+      {children}
       {badge ? <View style={styles.badgeLine}><StatusBadge label={badge} selected={!selected} /></View> : null}
       {detail ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
@@ -843,6 +854,7 @@ function createStyles() {
     paddingHorizontal: spacing.compactInner,
     paddingVertical: 14
   },
+  compactRow: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 0, gap: 12 },
   listItemWithExtras: {
     paddingBottom: 6
   },

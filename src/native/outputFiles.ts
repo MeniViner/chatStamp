@@ -49,3 +49,9 @@ function mimeTypeForResult(result: SaveFileResult): string {
   if (result.mediaType === 'document') return getMimeTypeForMedia(result.filename, 'document');
   return '*/*';
 }
+
+
+export async function canReadOutput(uri: string): Promise<boolean> {
+  if (!uri.startsWith('content://')) return false;
+  return getChatStampNativeModule().canReadSourceAsync(uri).catch(() => false);
+}

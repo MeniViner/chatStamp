@@ -29,17 +29,18 @@ internal data class SavedItem(
   val isDirectory: Boolean = false
 )
 
-internal class DestinationRejected(cause: Exception) : IOException(cause)
-
 internal abstract class SaveFolder(val label: String) {
   private var files: MutableMap<String, SavedItem>? = null
   protected abstract fun listFiles(): List<SavedItem>
   abstract fun create(name: String, mime: String): Uri
   abstract fun read(uri: Uri): SavedItem?
   abstract fun delete(uri: Uri): Boolean
+  open fun discardCreated(uri: Uri): Boolean = delete(uri)
   abstract fun publish(uri: Uri)
   open fun trySetModified(uri: Uri, target: Instant): Boolean = false
   val sharedMedia: Boolean get() = this is MediaStoreFolder
+  open val supportsIndexedDates: Boolean get() = sharedMedia
+  open fun indexedDateTaken(uri: Uri): Instant? = null
 
   fun existing(name: String): SavedItem? {
     val indexed = files ?: listFiles().associateByTo(mutableMapOf()) { it.name.lowercase(Locale.ROOT) }.also { files = it }
@@ -69,20 +70,13 @@ internal class MediaStoreFolder(
     putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
   }
 
-  override fun create(name: String, mime: String): Uri {
-    try {
-      return resolver.insert(collection, ContentValues().apply {
-        put(MediaColumns.DISPLAY_NAME, name)
-        put(MediaColumns.MIME_TYPE, mime)
-        put(MediaColumns.RELATIVE_PATH, relativePath)
-        put(MediaColumns.IS_PENDING, 1)
-      }) ?: throw DestinationRejected(IOException("MediaStore did not create the file"))
-    } catch (error: IllegalArgumentException) {
-      throw DestinationRejected(error)
-    } catch (error: SecurityException) {
-      throw DestinationRejected(error)
-    }
-  }
+  override fun create(name: String, mime: String): Uri =
+    resolver.insert(collection, ContentValues().apply {
+      put(MediaColumns.DISPLAY_NAME, name)
+      put(MediaColumns.MIME_TYPE, mime)
+      put(MediaColumns.RELATIVE_PATH, relativePath)
+      put(MediaColumns.IS_PENDING, 1)
+    }) ?: throw IOException("MediaStore did not create the file")
 
   override fun read(uri: Uri): SavedItem? =
     resolver.query(uri, projection, includePending, null)?.use { cursor ->
@@ -111,6 +105,16 @@ internal class MediaStoreFolder(
 
   override fun delete(uri: Uri): Boolean = read(uri) != null && resolver.delete(uri, null, null) == 1
 
+  override fun discardCreated(uri: Uri): Boolean {
+    if (uri.authority != collection.authority || uri.pathSegments.dropLast(1) != collection.pathSegments ||
+      uri.lastPathSegment?.toLongOrNull() == null) return false
+    // The provider may return an owned row outside the requested path. Check ownership before cleaning up that write.
+    return resolver.query(uri, arrayOf(MediaColumns.OWNER_PACKAGE_NAME), includePending, null)?.use { cursor ->
+      if (!cursor.moveToFirst()) return true
+      cursor.getString(0) == context.packageName
+    } == true && resolver.delete(uri, null, null) == 1
+  }
+
   override fun trySetModified(uri: Uri, target: Instant): Boolean {
     val row = read(uri) ?: return false
     val file = row.path?.let(::File) ?: return false
@@ -130,11 +134,21 @@ internal class MediaStoreFolder(
 }
 
 internal class DocumentFolder(
-  private val resolver: ContentResolver,
+  private val context: Context,
   private val tree: Uri,
   private val directory: DocumentFile,
   label: String
 ) : SaveFolder(label) {
+  private val resolver = context.contentResolver
+  override val supportsIndexedDates: Boolean get() = isChatStampRoot(tree)
+
+  override fun indexedDateTaken(uri: Uri): Instant? = runCatching {
+    val indexed = MediaStore.getMediaUri(context, uri) ?: return null
+    resolver.query(indexed, arrayOf(MediaColumns.DATE_TAKEN), null, null, null)?.use { cursor ->
+      if (cursor.moveToFirst()) cursor.optionalLong(0)?.takeIf { it > 0 }?.let(Instant::ofEpochMilli) else null
+    }
+  }.getOrNull()
+
   private val projection = arrayOf(
     DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE,
     DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_DOCUMENT_ID,

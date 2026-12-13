@@ -1,14 +1,14 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Chip, IconButton, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { MAX_SHARE_FILES, selectShareableOutputFiles, ShareLimitError } from '../lib/outputSharing';
 import { shareOutputFiles } from '../native/outputFiles';
 import type { MediaType, SaveFileResult } from '../types/media';
 import { PremiumBottomSheet } from './BottomSheet';
-import { PrimaryButton, SecondaryButton, textStyles } from './AppUi';
+import { PrimaryButton, textStyles } from './AppUi';
 
-export function ShareOutputSheet({ visible, results, onDismiss, onError, subtitle, preferVisualTypes = false }: {
+export function ShareOutputSheet({ visible, results, onDismiss, onError, preferVisualTypes = false }: {
   visible: boolean;
   results: readonly SaveFileResult[];
   onDismiss: () => void;
@@ -49,20 +49,35 @@ export function ShareOutputSheet({ visible, results, onDismiss, onError, subtitl
       setBusy(false);
     }
   }
-  return <PremiumBottomSheet visible={visible} title={t('results.shareSheetTitle')} subtitle={subtitle} onDismiss={onDismiss}
-    footer={<PrimaryButton disabled={busy || !current.length} onPress={() => { void share(); }}>{t('results.shareAction')}</PrimaryButton>}>
-    <Text style={textStyles.start}>{t('results.shareBatchHint', { limit: MAX_SHARE_FILES })}</Text>
-    {current.length ? <Text style={textStyles.start}>{t('results.shareBatchRange', { from: from + 1, to: from + current.length, total: files.length })}</Text> : null}
-    {batches > 1 ? <View>
-      <SecondaryButton disabled={busy || currentBatch === 0} onPress={() => setBatch(currentBatch - 1)}>{t('results.sharePreviousBatch')}</SecondaryButton>
-      <SecondaryButton disabled={busy || currentBatch + 1 >= batches} onPress={() => setBatch(currentBatch + 1)}>{t('results.shareNextBatch')}</SecondaryButton>
+  return <PremiumBottomSheet visible={visible} title={t('results.shareSheetTitle')} onDismiss={onDismiss}
+    footer={<PrimaryButton icon="share-variant-outline" disabled={busy || !current.length} onPress={() => { void share(); }}>
+      {t('library.shareSelected', { count: current.length })}
+    </PrimaryButton>}>
+    <View style={styles.chips}>
+      {available.map((type) => <Chip key={type} icon={icons[type]} disabled={busy} selected={selected.includes(type)}
+        accessibilityState={{ selected: selected.includes(type) }} style={styles.chip}
+        onPress={() => {
+          setSelected((old) => old.includes(type) ? old.filter((value) => value !== type) : [...old, type]);
+          setBatch(0);
+        }}>{t('results.shareCategory', { label: t(`media.plural.${type}`),
+          count: results.filter((row) => row.ok && row.mediaType === type).length })}</Chip>)}
+    </View>
+    {files.length ? <View style={styles.pager}>
+      <IconButton icon="chevron-up" disabled={busy || currentBatch === 0} accessibilityLabel={t('results.sharePreviousBatch')}
+        onPress={() => setBatch(currentBatch - 1)} />
+      <Text style={textStyles.start}>{t('results.shareBatchRange', { from: from + 1, to: from + current.length, total: files.length })}</Text>
+      <IconButton icon="chevron-down" disabled={busy || currentBatch + 1 >= batches} accessibilityLabel={t('results.shareNextBatch')}
+        onPress={() => setBatch(currentBatch + 1)} />
     </View> : null}
-    <SecondaryButton disabled={busy} selected={selected.length === available.length && available.length > 0}
-      onPress={() => { setSelected(available); setBatch(0); }}>
-      {t('results.shareAll', { count: results.filter((row) => row.ok && row.mediaType).length })}
-    </SecondaryButton>
-    {available.map((type) => <SecondaryButton key={type} disabled={busy} selected={selected.includes(type)} onPress={() => {
-      setSelected((old) => old.includes(type) ? old.filter((value) => value !== type) : [...old, type]); setBatch(0);
-    }}>{t('results.shareCategory', { label: t(`media.plural.${type}`), count: results.filter((row) => row.ok && row.mediaType === type).length })}</SecondaryButton>)}
   </PremiumBottomSheet>;
 }
+
+const icons: Record<MediaType, string> = {
+  photo: 'image-outline', video: 'video-outline', voice: 'microphone-outline', audio: 'music-note',
+  sticker: 'sticker-outline', gif: 'gif', document: 'file-document-outline', unknown: 'file-outline'
+};
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 48, justifyContent: 'center' },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }
+});

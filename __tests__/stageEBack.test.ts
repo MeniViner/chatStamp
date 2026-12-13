@@ -22,7 +22,6 @@ vi.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 vi.mock('react-native-paper', () => ({ List: { Item: 'List.Item' }, TextInput: 'TextInput', Button: 'Button', Text: 'Text', Snackbar: 'Snackbar', IconButton: 'IconButton', Menu: 'Menu', ProgressBar: 'ProgressBar', ActivityIndicator: 'ActivityIndicator' }));
 vi.mock('../src/components/BottomSheet', () => ({ BottomSheet: 'BottomSheet', PremiumBottomSheet: 'PremiumBottomSheet' }));
 vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-vi.mock('../src/components/FolderFallbackSheet', () => ({ FolderFallbackSheet: 'FolderFallbackSheet' }));
 vi.mock('expo-image', () => ({ Image: 'Image' }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('../src/native/mediaPreviews', () => ({ getThumbnail: vi.fn(), invalidateThumbnail: vi.fn() }));
@@ -38,7 +37,7 @@ vi.mock('../src/store/settingsStore', () => ({ useSettingsStore: (select: (value
 vi.mock('../src/store/historyStore', () => ({ useHistoryStore: (select: (value: unknown) => unknown) => select({ items: [], clearHistory: vi.fn(), deleteHistoryItem: vi.fn() }) }));
 vi.mock('../src/store/onboardingStore', () => ({ useOnboardingStore: (select: (value: unknown) => unknown) => select({ requestReplay: vi.fn() }) }));
 vi.mock('../src/i18n', () => ({ syncI18nLanguage: state.sync }));
-vi.mock('../src/native/appLanguage', () => ({ openAppLanguageSettings: vi.fn() }));
+vi.mock('../src/native/appLanguage', () => ({ supportsSystemAppLanguage: () => false, openAppLanguageSettings: vi.fn() }));
 vi.mock('../src/native/outputFolderPicker', () => ({ openOutputFolderPicker: state.folder }));
 vi.mock('../src/native/chatStampNativeModule', () => ({ getChatStampNativeModule: () => ({ canReadSourceAsync: state.read, cleanupStaleJobsAsync: vi.fn() }) }));
 vi.mock('../src/services/operationCoordinator', () => ({ discardImport: state.discard, cancelCurrentOperation: state.cancel, beginImport: vi.fn(), chooseZip: vi.fn() }));

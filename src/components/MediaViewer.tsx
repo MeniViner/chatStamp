@@ -76,7 +76,7 @@ export type SharedMediaAudio = ReturnType<typeof useSharedMediaAudio>;
 
 type MediaViewerProps = {
   items: readonly MediaCellItem[]; currentId: string | null; selectedIds: ReadonlySet<string>;
-  onPage: (id: string) => void; onDismiss: () => void; onToggle: (id: string) => void;
+  onPage: (id: string) => void; onDismiss: () => void; onToggle?: (id: string) => void;
   video: VideoLeaseController; audio: SharedMediaAudio;
 };
 
@@ -102,11 +102,11 @@ export function MediaViewer({ items, currentId, selectedIds, onPage, onDismiss, 
       <View style={styles.toolbar}>
         <IconButton icon="close" accessibilityLabel={t('common.close')} onPress={onDismiss} />
         <View style={styles.heading}><Text variant="titleMedium" numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={item.sender}>{item.sender}</Text><Text variant="bodySmall">{item.dateLabel}</Text></View>
-        <Pressable style={styles.touch} accessibilityRole="checkbox" accessibilityLabel={t('picker.selectItem', { name: item.filename })}
+        {onToggle ? <Pressable style={styles.touch} accessibilityRole="checkbox" accessibilityLabel={t('picker.selectItem', { name: item.filename })}
           accessibilityState={{ checked: selectedIds.has(item.id) }} onPress={() => onToggle(item.id)}>
           <MaterialCommunityIcons name={selectedIds.has(item.id) ? 'check-circle' : 'checkbox-blank-circle-outline'} size={28}
             color={selectedIds.has(item.id) ? theme.colors.primary : theme.colors.onSurfaceVariant} />
-        </Pressable>
+        </Pressable> : null}
       </View>
       <Text variant="bodySmall" numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={item.filename} style={styles.filename}>{item.filename}</Text>
       <View style={styles.page} {...pager.panHandlers}>

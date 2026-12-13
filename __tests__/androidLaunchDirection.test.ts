@@ -109,6 +109,7 @@ describe('durable native language policy before the first React surface', () => 
     const generated = applyPlugin(template);
     assertStartupPolicy(generated.contents);
     expect(generated.application.$['android:supportsRtl']).toBe('true');
+    expect(generated.application.$['android:localeConfig']).toBe('@xml/chatstamp_locales');
   });
 
   it('preserves Expo font/configuration startup while installing the policy before runtime initialization', () => {

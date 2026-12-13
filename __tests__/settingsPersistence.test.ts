@@ -100,6 +100,19 @@ describe('actual settings repository commit and failure ordering', () => {
     expect(useSettingsStore.getState().settings.languagePreference).toBe('he');
   });
 
+  it('keeps remembered selection filters through unrelated patches and reloads', async () => {
+    disk = { selectionFilters: {
+      Chat: { from: '2026-11-01', newest: false, lastExportDay: '2026-12-04', updatedAtIso: '2026-12-10T10:00:00.000Z' }
+    } };
+    await useSettingsStore.getState().loadSettings();
+    await useSettingsStore.getState().updateSettings({ languagePreference: 'he' });
+    expect(disk?.selectionFilters?.Chat).toMatchObject({ from: '2026-11-01', newest: false, lastExportDay: '2026-12-04' });
+    await useSettingsStore.getState().loadSettings();
+    expect(useSettingsStore.getState().settings.selectionFilters.Chat).toMatchObject({
+      from: '2026-11-01', newest: false, lastExportDay: '2026-12-04'
+    });
+  });
+
   it('serializes concurrent patches against the last committed state without losing either change', async () => {
     await useSettingsStore.getState().loadSettings();
     const first = deferred(); io.write.mockImplementationOnce(async (_file: string, value: AppSettings) => { await first.promise; disk = structuredClone(value); });

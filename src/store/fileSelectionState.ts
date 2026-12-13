@@ -1,6 +1,7 @@
 export type FileSelection = ReadonlySet<string>;
 export type SelectionState = 'none' | 'some' | 'all';
 export type SelectionFile = Readonly<{ id: string; sizeBytes?: number }>;
+export { dayKeyAt } from '../lib/dateKeys';
 export function toggleId(selection: FileSelection, id: string): FileSelection {
   if (!id) return selection;
   return setIdsSelected(selection, [id], !selection.has(id));
@@ -35,10 +36,4 @@ export function selectionTotals(files: readonly SelectionFile[], selection: File
     else unknownSizeCount++;
   }
   return { selected, total: seen.size, selectedBytes, unknownSizeCount };
-}
-export function dayKeyAt(millis: number | undefined, timeZone: string): string | null {
-  if (millis === undefined || !Number.isFinite(millis) || !Number.isFinite(new Date(millis).getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(millis);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
 }

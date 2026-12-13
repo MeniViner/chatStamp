@@ -103,6 +103,7 @@ internal class StreamingZipImporter(private val context: Context, private val li
               val sample = if (supported && extension == "txt") ByteArrayOutputStream() else null
               var entryBytes = 0L
               val crc = CRC32()
+              val entryDigest = destination?.let { MessageDigest.getInstance("SHA-256") }
               operation.advance(operation.progress.copy(phase = "extracting", currentFileName = filename))
               val sink = destination?.let(::FileOutputStream)
               try {
@@ -115,6 +116,7 @@ internal class StreamingZipImporter(private val context: Context, private val li
                   limits.checkWrite(entryBytes, totalBytes, read.toLong(), if (sink != null) output.usableSpace else Long.MAX_VALUE)
                   sink?.write(buffer, 0, read)
                   crc.update(buffer, 0, read)
+                  entryDigest?.update(buffer, 0, read)
                   if (sample != null && sample.size() < textSampleLimit) {
                     val length = minOf(read, textSampleLimit - sample.size())
                     if (sampleBytes + length > totalSampleLimit) throw OperationFailure("ARCHIVE_LIMIT", "The archive has too much transcript sample data.")
@@ -132,7 +134,8 @@ internal class StreamingZipImporter(private val context: Context, private val li
               if (destination != null) {
                 val modified = entry.time.takeIf { it > earliestZipTime }?.let { Instant.ofEpochMilli(it).toString() }
                 val details = mapOf("filename" to filename, "uri" to Uri.fromFile(destination).toString(),
-                  "sourcePath" to path, "modificationTime" to modified, "sizeBytes" to entryBytes)
+                  "sourcePath" to path, "modificationTime" to modified, "sizeBytes" to entryBytes,
+                  "contentDigest" to entryDigest!!.digest().joinToString("") { "%02x".format(Locale.ROOT, it) })
                 if (sample == null) media.add(details)
                 else {
                   val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.IGNORE)

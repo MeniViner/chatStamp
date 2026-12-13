@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyMedia, getMimeTypeForMedia } from '../src/lib/mediaClassifier';
+import { classifyMedia, getMimeTypeForMedia, isContactFile } from '../src/lib/mediaClassifier';
 
 describe('classifyMedia', () => {
   it.each([
@@ -20,5 +20,13 @@ describe('classifyMedia', () => {
 
   it('shares the chat transcript as text/plain', () => {
     expect(getMimeTypeForMedia('_chat.txt')).toBe('text/plain');
+  });
+
+  it.each(['contact.vcf', 'CONTACT.VCF', 'folder/Contact Card.vcf'])('recognizes %s as a contact file', (filename) => {
+    expect(isContactFile(filename)).toBe(true);
+  });
+
+  it.each(['contact.vcf.txt', 'contact.pdf', 'vcf', '_chat.txt'])('does not treat %s as a contact file', (filename) => {
+    expect(isContactFile(filename)).toBe(false);
   });
 });

@@ -36,6 +36,10 @@ export function isSupportedForMvp(filename: string): boolean {
   return mediaType !== 'unknown';
 }
 
+export function isContactFile(filename: string): boolean {
+  return getExtension(filename) === 'vcf';
+}
+
 export function getMimeTypeForMedia(filename: string, mediaType = classifyMedia(filename)): string {
   const extension = getExtension(filename);
 
