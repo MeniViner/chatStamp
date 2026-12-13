@@ -2,7 +2,20 @@
 
 ChatStamp is an Android app for importing a WhatsApp export ZIP, selecting attachments and saving them with their message dates where the file format, Android destination and Gallery support them. Processing stays on the phone: no account, database, analytics, ads, cloud upload or application network access.
 
-## Current source — 11 December 2026
+## Screenshots
+
+These screenshots show a fictional Hebrew chat on an Android emulator. After saving the six selected photos, chatStamp reports which message dates it verified.
+
+<p align="center">
+  <a href="docs/screenshots/01-import.png"><img src="docs/screenshots/01-import.png" width="180" alt="Import screen with options to share from WhatsApp or choose a ZIP file"></a>
+  <a href="docs/screenshots/02-selection.png"><img src="docs/screenshots/02-selection.png" width="180" alt="Media picker with six landscape photos selected and the chat transcript unchecked"></a>
+  <a href="docs/screenshots/03-transcript.png"><img src="docs/screenshots/03-transcript.png" width="180" alt="Hebrew chat transcript with sender names, message times and attachment filenames"></a>
+  <a href="docs/screenshots/04-results.png"><img src="docs/screenshots/04-results.png" width="180" alt="Save results showing six photos saved and six message dates verified"></a>
+</p>
+
+## Current source — 13 December 2026
+
+Home lists imported conversations even when file saving is declined. The archive stores messages and links to saved attachments locally. Moving or deleting the original file can make it unavailable. Use the account icon in a conversation to choose your name.
 
 The current build keeps automatic saving: exports go to a `Download/ChatStamp/<conversation>/<export>` folder without folder permission, and only an optional custom destination uses Android's folder picker. Repeat exports can now start from a remembered message-date filter: the selection screen stores a lower-bound date and sort direction per chat, offers All/Today/Last 7 days/Last 30 days/Since last export presets, and **Show all** clears the filter for good. It builds on the merged 0.2.3/code 17 source. An attachment is attributed only when an explicit reference identifies it. Before saving, check the transcript, the source time zone and the counts of missing or unlinked media. History distinguishes files this operation created from duplicates and retains deletion receipts. See [verification](docs/VERIFICATION.md) and [remaining acceptance gaps](docs/KNOWN_RISKS.md) for the scope of testing. Play release status is recorded separately by version.
 
