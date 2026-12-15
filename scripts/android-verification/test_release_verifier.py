@@ -31,7 +31,7 @@ HISTORICAL_PACKAGE = 'com.menis.chatstamp'
 def manifest(package=CURRENT_PACKAGE, code=None):
     """Acceptance fixture, independent of the generated Gradle manifest."""
     code = release.CURRENT_VERSION_CODE if code is None else code
-    versions = {22: '0.2.8', 21: '0.2.7', 20: '0.2.6', 19: '0.2.5'}
+    versions = {release.CURRENT_VERSION_CODE: release.CURRENT_VERSION, 22: '0.2.8', 21: '0.2.7', 20: '0.2.6', 19: '0.2.5'}
     version = versions.get(code, '0.2.0')
     namespace = package.removesuffix('.qa')
     return ET.fromstring(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -323,7 +323,8 @@ class PortraitFeatureAcceptanceTest(unittest.TestCase):
 class CurrentIdentityAcceptanceTest(unittest.TestCase):
     def test_default_expectations_are_the_new_production_identity_and_current_code(self):
         expected = release.Expected()
-        self.assertEqual((expected.package, expected.code), (CURRENT_PACKAGE, release.CURRENT_VERSION_CODE))
+        self.assertEqual((expected.package, expected.version, expected.code),
+                         (CURRENT_PACKAGE, release.CURRENT_VERSION, release.CURRENT_VERSION_CODE))
         self.assertEqual(check_manifest(manifest())['status'], 'PASS')
 
     def test_public_cli_uses_the_same_current_defaults_without_building_or_signing(self):

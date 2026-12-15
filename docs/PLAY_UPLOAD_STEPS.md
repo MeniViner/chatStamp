@@ -1,6 +1,10 @@
 # chatStamp — Google Play continuation
 
-## Current checkpoint — 12 December 2026, contact files filter 0.2.7 (21)
+## Current checkpoint — 13 December 2026, local conversations and reference-based media 0.2.9 (23)
+
+The signed 0.2.9/code23 production AAB is in `dist/play/release-0.2.9-23/` (23,289,081 bytes, SHA-256 `f9f9d7c7deb707ec8d8f12d93da21ae89174418a076238b999148a942dcd8999`). It adds the durable local conversation archive, overlap-aware transcript merging, incremental exports, a searchable conversation viewer, participant identity, Android per-app locale configuration and exact locale settings launch. GitHub PR #4 merged as `80ae5bdc19cd11f993866f3bafe26f8f882b56c5` and tagged `v0.2.9`. The bundle was uploaded through the Android Publisher API to **Internal testing** and **Alpha**; both tracks report 0.2.9 (23) `completed`, while production is empty. The superseded 0.2.8 (22) testing candidate had added the conversation library and incremental exports. Physical-handset verification, real WhatsApp exports/Gallery order, Play review/availability and actual 16 KiB execution remain **UNVERIFIED**.
+
+## Previous checkpoint — 12 December 2026, contact files filter 0.2.7 (21)
 
 The signed 0.2.7/code21 production AAB is in `dist/play/release-0.2.7-21/` (23,302,709 bytes, SHA-256 `039b62ceff17f92d10cd0122e420db3345f6995a291879196d0309e75d9ebe90`). Contact files (`.vcf`) now have their own dedicated **Contacts** tab in the selection screen, separate from **Documents**. The bundle was uploaded through the Android Publisher API to **Internal testing** and **Alpha**; both tracks report 0.2.7 (21) `completed`. Google Play review/availability to testers and installation on physical handsets remain **UNVERIFIED**.
 
